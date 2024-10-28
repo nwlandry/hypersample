@@ -133,3 +133,14 @@ def degrees(edges):
             for i in e:
                 k[i] += 1
     return k
+
+
+def gale_ryser(k1, k2):
+    a = np.sort(k1)[::-1]
+    b = np.sort(k2)
+
+    m = len(a)
+    for k in range(m):
+        if a[: k + 1].sum() > (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum():
+            return False
+    return True
