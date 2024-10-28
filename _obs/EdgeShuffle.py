@@ -10,7 +10,7 @@ import numpy as np
 import xgi
 from arch.unitroot import DFGLS
 
-from . import utilities
+from ..hypersample import utilities
 
 __all__ = [
     "Assortativity",
