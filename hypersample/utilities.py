@@ -240,8 +240,19 @@ def degrees(edges):
 
 
 def gale_ryser(k1, k2):
-    a = np.sort(k1)[::-1]
-    b = np.sort(k2)
+    if isinstance(k1, dict):
+        a = np.sort(list(k1.values()))[::-1]
+    elif isinstance(k1, (list, np.array)):
+        a = np.sort(k1)[::-1]
+    else:
+        raise Exception("Invalid k1 type!")
+
+    if isinstance(k2, dict):
+        b = np.array(list(k2.values()))
+    elif isinstance(k2, (list, np.array)):
+        a = np.array(k2)
+    else:
+        raise Exception("Invalid k2 type!")
 
     m = len(a)
     for k in range(m):

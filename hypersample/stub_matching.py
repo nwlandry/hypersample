@@ -2,14 +2,27 @@ import random
 from collections import Counter, defaultdict
 from itertools import chain
 
+import numpy as np
 import xgi
 
 chaini = chain.from_iterable
 
 
 def stub_matching(k1, k2):
-    node_stubs = list(chaini([i] * d for i, d in enumerate(k1)))
-    edge_stubs = list(chaini([i] * d for i, d in enumerate(k2)))
+    if isinstance(k1, (list, np.array)):
+        node_stubs = list(chaini([i] * d for i, d in enumerate(k1)))
+    elif isinstance(k1, dict):
+        node_stubs = list(chaini([i] * d for i, d in k1.items()))
+    else:
+        raise Exception("k1 must be a list, dict, or numpy array!")
+
+    if isinstance(k2, (list, np.array)):
+        edge_stubs = list(chaini([i] * d for i, d in enumerate(k2)))
+    elif isinstance(k2, dict):
+        edge_stubs = list(chaini([i] * d for i, d in k2.items()))
+    else:
+        raise Exception("k2 must be a list, dict, or numpy array!")
+
     # shuffle the lists
     random.shuffle(edge_stubs)
 
