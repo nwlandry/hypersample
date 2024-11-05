@@ -7,6 +7,43 @@ import xgi
 
 chaini = chain.from_iterable
 
+__all__ = ["smart_stub_matching", "stub_matching", "fixed_stub_matching"]
+
+
+def smart_stub_matching(k1, k2):
+    if isinstance(k1, (list, np.ndarray)):
+        indices1 = np.argsort(k1)[::-1]
+        k1 = np.sort(k1)[::-1]
+    elif isinstance(k1, dict):
+        indices1 = np.argsort(list(k1.values()))[::-1]
+        k1 = np.sort(list(k1.values()))[::-1]
+    else:
+        raise Exception("k1 must be a list, dict, or numpy array!")
+
+    if isinstance(k2, (list, np.ndarray)):
+        indices2 = np.argsort(k2)[::-1]
+        k2 = np.sort(k2)[::-1]
+    elif isinstance(k2, dict):
+        indices2 = np.argsort(list(k2.values()))[::-1]
+        k2 = np.sort(list(k2.values()))[::-1]
+    else:
+        raise Exception("k2 must be a list, dict, or numpy array!")
+
+    H = xgi.Hypergraph()
+
+    nzi = np.nonzero(k1)
+    k1 = k1[nzi]
+    indices1 = indices1[nzi]
+
+    for e_id, e in zip(indices2, k2):
+        k1[:e] -= 1
+        edge = set(indices1[:e].tolist())
+        H.add_edge(edge, id=e_id.item())
+        nzi = np.nonzero(k1)
+        k1 = k1[nzi]
+        indices1 = indices1[nzi]
+    return H
+
 
 def stub_matching(k1, k2):
     if isinstance(k1, (list, np.array)):

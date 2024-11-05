@@ -2,9 +2,19 @@ from collections import Counter, defaultdict
 from itertools import chain, combinations, permutations
 
 import numpy as np
+import xgi
 from scipy.stats import norm
 
 chaini = chain.from_iterable
+
+__all__ = [
+    "Assortativity",
+    "auto_correlate",
+    "auto_correlation_test",
+    "gale_ryser",
+    "to_array",
+    "fix_degrees",
+]
 
 
 class Assortativity:
@@ -199,32 +209,32 @@ def auto_correlation_test(sequence: list[float], lag=1, threshold=0.05) -> bool:
     return std_corr > z_critical
 
 
-def assortativity(edges):
-    k = degrees(edges)
+# def assortativity(edges):
+#     k = degrees(edges)
 
-    first_value = next(iter(edges.values()))
-    if isinstance(first_value, Counter):
-        k1k2 = [
-            [k[n1], k[n2]]
-            for e in edges
-            for n1, n2 in permutations(
-                list(chaini([i] * d for i, d in edges[e].items())), 2
-            )
-            if n1 != n2 and len(edges[e]) > 1
-            # permutations is so that k1 and k2 have the same variance
-        ]
-    else:
-        k1k2 = [
-            [k[n1], k[n2]]
-            for e in edges
-            for n1, n2 in permutations(edges[e], 2)
-            if n1 != n2 and len(edges[e]) > 1
-            # permutations is so that k1 and k2 have the same variance
-        ]
-    rho = np.corrcoef(np.array(k1k2).T)[0, 1]
-    if np.isnan(rho):
-        return 0
-    return rho
+#     first_value = next(iter(edges.values()))
+#     if isinstance(first_value, Counter):
+#         k1k2 = [
+#             [k[n1], k[n2]]
+#             for e in edges
+#             for n1, n2 in permutations(
+#                 list(chaini([i] * d for i, d in edges[e].items())), 2
+#             )
+#             if n1 != n2 and len(edges[e]) > 1
+#             # permutations is so that k1 and k2 have the same variance
+#         ]
+#     else:
+#         k1k2 = [
+#             [k[n1], k[n2]]
+#             for e in edges
+#             for n1, n2 in permutations(edges[e], 2)
+#             if n1 != n2 and len(edges[e]) > 1
+#             # permutations is so that k1 and k2 have the same variance
+#         ]
+#     rho = np.corrcoef(np.array(k1k2).T)[0, 1]
+#     if np.isnan(rho):
+#         return 0
+#     return rho
 
 
 def degrees(edges):
@@ -239,23 +249,43 @@ def degrees(edges):
     return k
 
 
-def gale_ryser(k1, k2):
-    if isinstance(k1, dict):
-        a = np.sort(list(k1.values()))[::-1]
-    elif isinstance(k1, (list, np.array)):
-        a = np.sort(k1)[::-1]
-    else:
-        raise Exception("Invalid k1 type!")
+def gale_ryser(k1, k2=None):
+    if isinstance(k1, xgi.Hypergraph):
+        k2 = k1.edges.size.asnumpy()
+        k1 = k1.nodes.degree.asnumpy()
 
-    if isinstance(k2, dict):
-        b = np.array(list(k2.values()))
-    elif isinstance(k2, (list, np.array)):
-        a = np.array(k2)
-    else:
-        raise Exception("Invalid k2 type!")
+    a = to_array(k1, sorted=True)
+    b = to_array(k2)
 
     m = len(a)
     for k in range(m):
         if a[: k + 1].sum() > (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum():
             return False
     return True
+
+
+def to_array(x, sorted=False):
+    if isinstance(x, dict):
+        a = np.array(list(x.values()))
+    elif isinstance(x, (list, np.ndarray)):
+        a = np.array(x)
+    else:
+        raise Exception("Invalid sequence type!")
+
+    if sorted:
+        return np.sort(a)[::-1]
+    else:
+        return a
+
+
+def fix_degrees(k1, k2):
+    diff = k1.sum() - k2.sum()
+    if diff > 0:
+        for _ in range(int(diff)):
+            i = np.random.randint(0, len(k2))
+            k2[i] += 1
+    else:
+        for _ in range(int(-diff)):
+            i = np.random.randint(0, len(k1))
+            k1[i] += 1
+    return k1, k2

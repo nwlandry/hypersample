@@ -3,3 +3,5 @@ from .configuration_model import *
 from .shuffle import *
 from .stub_matching import *
 from .utilities import *
+
+__version__ = "0.0"
