@@ -12,36 +12,41 @@ __all__ = ["smart_stub_matching", "stub_matching", "fixed_stub_matching"]
 
 def smart_stub_matching(k1, k2):
     if isinstance(k1, (list, np.ndarray)):
-        indices1 = np.argsort(k1)[::-1]
-        k1 = np.sort(k1)[::-1]
+        k1 = np.array(k1)
+        idx1 = np.argsort(k1)[::-1]
     elif isinstance(k1, dict):
-        indices1 = np.argsort(list(k1.values()))[::-1]
-        k1 = np.sort(list(k1.values()))[::-1]
+        k1 = np.array(list(k1.values()))
+        idx1 = np.argsort(k1)[::-1]
     else:
         raise Exception("k1 must be a list, dict, or numpy array!")
 
     if isinstance(k2, (list, np.ndarray)):
-        indices2 = np.argsort(k2)[::-1]
-        k2 = np.sort(k2)[::-1]
+        k2 = np.array(k2)
+        idx2 = np.argsort(k2)[::-1]
     elif isinstance(k2, dict):
-        indices2 = np.argsort(list(k2.values()))[::-1]
-        k2 = np.sort(list(k2.values()))[::-1]
+        k2 = np.array(list(k2.values()))
+        idx2 = np.argsort(k2)[::-1]
     else:
         raise Exception("k2 must be a list, dict, or numpy array!")
 
     H = xgi.Hypergraph()
 
+    k1 = k1[idx1]
+    k2 = k2[idx2]
+
     nzi = np.nonzero(k1)
     k1 = k1[nzi]
-    indices1 = indices1[nzi]
+    idx1 = idx1[nzi]
 
-    for e_id, e in zip(indices2, k2):
-        k1[:e] -= 1
-        edge = set(indices1[:e].tolist())
+    for e_id, s in zip(idx2, k2):
+        k1[:s] -= 1
+        edge = set(idx1[:s].tolist())
         H.add_edge(edge, id=e_id.item())
-        nzi = np.nonzero(k1)
+        nzi = np.nonzero(
+            k1
+        )  # maybe this can be faster since we only changed the first s entries
         k1 = k1[nzi]
-        indices1 = indices1[nzi]
+        idx1 = idx1[nzi]
     return H
 
 
