@@ -264,16 +264,23 @@ def gale_ryser(k1, k2=None):
     return True
 
 
-def to_array(x, sorted=False):
+def to_array(x, sorted=False, return_indices=False):
     if isinstance(x, dict):
         a = np.array(list(x.values()))
+        idx = np.array(list(x))
     elif isinstance(x, (list, np.ndarray)):
         a = np.array(x)
+        idx = np.arange(a.length(), dtype=int)
     else:
         raise Exception("Invalid sequence type!")
 
     if sorted:
-        return np.sort(a)[::-1]
+        sorted_idx = np.argsort(a)[::-1]
+        idx = idx[sorted_idx]
+        a = a[sorted_idx]
+
+    if return_indices:
+        return idx, a
     else:
         return a
 

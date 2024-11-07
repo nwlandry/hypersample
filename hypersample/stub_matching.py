@@ -5,34 +5,18 @@ from itertools import chain
 import numpy as np
 import xgi
 
+from .utilities import to_array
+
 chaini = chain.from_iterable
 
 __all__ = ["smart_stub_matching", "stub_matching", "fixed_stub_matching"]
 
 
 def smart_stub_matching(k1, k2):
-    if isinstance(k1, (list, np.ndarray)):
-        k1 = np.array(k1)
-        idx1 = np.argsort(k1)[::-1]
-    elif isinstance(k1, dict):
-        k1 = np.array(list(k1.values()))
-        idx1 = np.argsort(k1)[::-1]
-    else:
-        raise Exception("k1 must be a list, dict, or numpy array!")
-
-    if isinstance(k2, (list, np.ndarray)):
-        k2 = np.array(k2)
-        idx2 = np.argsort(k2)[::-1]
-    elif isinstance(k2, dict):
-        k2 = np.array(list(k2.values()))
-        idx2 = np.argsort(k2)[::-1]
-    else:
-        raise Exception("k2 must be a list, dict, or numpy array!")
+    idx1, k1 = to_array(k1, sorted=True, return_indices=True)
+    idx2, k2 = to_array(k2, sorted=True, return_indices=True)
 
     H = xgi.Hypergraph()
-
-    k1 = k1[idx1]
-    k2 = k2[idx2]
 
     nzi = np.nonzero(k1)
     k1 = k1[nzi]
