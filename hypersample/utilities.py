@@ -270,7 +270,7 @@ def to_array(x, sorted=False, return_indices=False):
         idx = np.array(list(x))
     elif isinstance(x, (list, np.ndarray)):
         a = np.array(x)
-        idx = np.arange(a.length(), dtype=int)
+        idx = np.arange(a.shape[0], dtype=int)
     else:
         raise Exception("Invalid sequence type!")
 
