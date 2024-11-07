@@ -5,7 +5,7 @@ from itertools import chain
 import numpy as np
 import xgi
 
-from .utilities import to_array
+from .utilities import gale_ryser, to_array
 
 chaini = chain.from_iterable
 
@@ -16,6 +16,12 @@ def smart_stub_matching(k1, k2):
     idx1, k1 = to_array(k1, sorted=True, return_indices=True)
     idx2, k2 = to_array(k2, sorted=True, return_indices=True)
 
+    if not np.allclose(k1.sum(), k2.sum()):
+        raise Exception("The sum of degrees and the sum of sizes must be equal!")
+    if not gale_ryser(k1, k2):
+        raise Exception(
+            "Input degree and size sequences must satisfy the Gale-Ryser criterion!"
+        )
     H = xgi.Hypergraph()
 
     nzi = np.nonzero(k1)
