@@ -209,32 +209,32 @@ def auto_correlation_test(sequence: list[float], lag=1, threshold=0.05) -> bool:
     return std_corr > z_critical
 
 
-# def assortativity(edges):
-#     k = degrees(edges)
+def assortativity(edges):
+    k = degrees(edges)
 
-#     first_value = next(iter(edges.values()))
-#     if isinstance(first_value, Counter):
-#         k1k2 = [
-#             [k[n1], k[n2]]
-#             for e in edges
-#             for n1, n2 in permutations(
-#                 list(chaini([i] * d for i, d in edges[e].items())), 2
-#             )
-#             if n1 != n2 and len(edges[e]) > 1
-#             # permutations is so that k1 and k2 have the same variance
-#         ]
-#     else:
-#         k1k2 = [
-#             [k[n1], k[n2]]
-#             for e in edges
-#             for n1, n2 in permutations(edges[e], 2)
-#             if n1 != n2 and len(edges[e]) > 1
-#             # permutations is so that k1 and k2 have the same variance
-#         ]
-#     rho = np.corrcoef(np.array(k1k2).T)[0, 1]
-#     if np.isnan(rho):
-#         return 0
-#     return rho
+    first_value = next(iter(edges.values()))
+    if isinstance(first_value, Counter):
+        k1k2 = [
+            [k[n1], k[n2]]
+            for e in edges
+            for n1, n2 in permutations(
+                list(chaini([i] * d for i, d in edges[e].items())), 2
+            )
+            if n1 != n2 and len(edges[e]) > 1
+            # permutations is so that k1 and k2 have the same variance
+        ]
+    else:
+        k1k2 = [
+            [k[n1], k[n2]]
+            for e in edges
+            for n1, n2 in permutations(edges[e], 2)
+            if n1 != n2 and len(edges[e]) > 1
+            # permutations is so that k1 and k2 have the same variance
+        ]
+    rho = np.corrcoef(np.array(k1k2).T)[0, 1]
+    if np.isnan(rho):
+        return 0
+    return rho
 
 
 def degrees(edges):
