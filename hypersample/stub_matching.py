@@ -41,19 +41,11 @@ def smart_stub_matching(k1, k2):
 
 
 def stub_matching(k1, k2):
-    if isinstance(k1, (list, np.array)):
-        node_stubs = list(chaini([i] * d for i, d in enumerate(k1)))
-    elif isinstance(k1, dict):
-        node_stubs = list(chaini([i] * d for i, d in k1.items()))
-    else:
-        raise Exception("k1 must be a list, dict, or numpy array!")
+    idx1, k1 = to_array(k1, return_indices=True)
+    idx2, k2 = to_array(k2, return_indices=True)
 
-    if isinstance(k2, (list, np.array)):
-        edge_stubs = list(chaini([i] * d for i, d in enumerate(k2)))
-    elif isinstance(k2, dict):
-        edge_stubs = list(chaini([i] * d for i, d in k2.items()))
-    else:
-        raise Exception("k2 must be a list, dict, or numpy array!")
+    node_stubs = list(chaini([i] * d for i, d in zip(idx1, k1)))
+    edge_stubs = list(chaini([i] * d for i, d in zip(idx2, k2)))
 
     # shuffle the lists
     random.shuffle(edge_stubs)

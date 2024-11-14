@@ -14,6 +14,7 @@ __all__ = [
     "gale_ryser",
     "to_array",
     "fix_degrees",
+    "assortativity",
 ]
 
 
@@ -206,9 +207,11 @@ def auto_correlation_test(sequence: list[float], lag=1, threshold=0.05) -> bool:
 
 
 def assortativity(edges):
+    if isinstance(edges, xgi.Hypergraph):
+        edges = edges.edges.members(dtype=dict)
     k = degrees(edges)
 
-    first_value = next(iter(edges.values()))
+    first_value = list(edges.values())[0]
     if isinstance(first_value, Counter):
         k1k2 = [
             [k[n1], k[n2]]
@@ -227,7 +230,7 @@ def assortativity(edges):
             if n1 != n2 and len(edges[e]) > 1
             # permutations is so that k1 and k2 have the same variance
         ]
-    rho = np.corrcoef(np.array(k1k2).T)[0, 1]
+    rho = np.corrcoef(np.array(k1k2).T)[0, 1].item()
     if np.isnan(rho):
         return 0
     return rho
@@ -235,11 +238,13 @@ def assortativity(edges):
 
 def degrees(edges):
     k = defaultdict(lambda: 0)
-    for e in edges.values():
-        if isinstance(e, Counter):
+    first_value = list(edges.values())[0]
+    if isinstance(first_value, Counter):
+        for e in edges.values():
             for i, d in e.items():
                 k[i] += d
-        else:
+    else:
+        for e in edges.values():
             for i in e:
                 k[i] += 1
     return k
