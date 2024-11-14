@@ -1,7 +1,7 @@
 import math
 import random
-import warnings
 from concurrent.futures import ProcessPoolExecutor
+from warnings import warn
 
 import numpy as np
 from arch.unitroot import DFGLS
@@ -16,7 +16,7 @@ __all__ = [
 ]
 
 
-def sample(H, nsamples=1, burnin_steps=None, gap=None):
+def sample(H, nsamples=1, burnin_steps=None, gap=None, shuffle_all=False):
     """Main function to sample random hypergraphs.
 
     The function takes the following steps:
@@ -34,11 +34,10 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None):
         Number of samples to generate.
     gap : int
         Number of edge shuffles to perform between each sample.
-
-    shuffle_once : bool, optional
+    shuffle_all: bool, optional
         If True, shuffle edges once and iterate through them.
         If False, randomly sample two edges to shuffle every time.
-    gap_algo : callable, optional
+    gap_algo: callable, optional
         Function to use to estimate the sampling gap.
         Use a lambda over `get_sampling_gap` to pass arguments.
         Example: `lambda E: get_sampling_gap(E, burn_in=1000, T=500, C=10, u=1, lag=1, alpha=0.05)`
@@ -66,7 +65,7 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None):
     elif gap < 0:
         raise ValueError("Sampling gap must be non-negative.")
     else:
-        burn_in(H, burnin_steps=burnin_steps)
+        burn_in = burn_in(H, burnin_steps=burnin_steps)
 
     if nsamples == 1:
         return H
@@ -74,9 +73,16 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None):
     H_list = []
     for _n in range(nsamples):
         for _g in range(gap):
-            e_id1, e_id2 = random.sample(H.edges, 2)
-            H.random_edge_shuffle(e_id1, e_id2)
+            if shuffle_all:
+                idx = random.shuffle(H.edges)
+                for i in range(0, len(idx), 2):
+                    H.random_edge_shuffle(idx[i], idx[i + 1])
+            else:
+                e_id1, e_id2 = random.sample(list(H.edges), 2)
+                H.random_edge_shuffle(e_id1, e_id2)
         H_list.append(H.copy())
+
+    return H_list
 
     return H_list
 
@@ -91,7 +97,7 @@ def sampling_gap(
     alpha=0.05,
     delta=1,
     parallel=True,
-    heuristic=True,
+    heuristic=False,
 ) -> int:
     """Estimate the sampling gap for a given network.
 
@@ -159,14 +165,14 @@ def sampling_gap(
                 )
                 d_eta = sum(results)
         else:
-            for chain in chains:
-                if _process_chain(chain, eta, T, lag, alpha):
+            for a, chain in zip(alist, chains):
+                if _process_chain(chain, a, eta, T, lag, alpha):
                     d_eta += 1
 
     return eta
 
 
-def burn_in(H, a=None, burnin_steps=None, max_iter=1000, heuristic=True):
+def burn_in(H, a=None, burnin_steps=None, max_iter=1000, heuristic=False):
     """Burn-in a hypergraph.
 
     Repeatedly shuffles its edges, collecting degree assortativity terms.
@@ -191,40 +197,39 @@ def burn_in(H, a=None, burnin_steps=None, max_iter=1000, heuristic=True):
         If the burn-in process fails to converge after `max_iter` iterations.
         If the sampling gap is unknown and a guess is not provided.
     """
-
-    if burnin_steps < 0:
-        raise ValueError("Number of burn-in steps must be non-negative.")
-
     if heuristic:
-        return 10 * H.num_edges
+        burnin_steps = 10 * H.num_edges
+
+    if burnin_steps is not None and burnin_steps >= 0:
+        for _ in range(burnin_steps):
+            e_id1, e_id2 = random.sample(list(H.edges), 2)
+            H.random_edge_shuffle(e_id1, e_id2)
+        return burnin_steps
 
     if a is None:
         a = Assortativity(H)
 
-    if burnin_steps is None or burnin_steps < 0:
-        warnings.warn("Sampling gap is unknown. Guessing 1000.")
-        gap = 1000  # shouldn't this be in terms of num edges?
-    else:
-        gap = burnin_steps
+    print("Sampling gap is unknown. Guessing 1000.")
+    gap = 1000
 
+    burnin_steps = 0
     for _ in range(max_iter):
         test_rho = np.zeros(gap)
         for i in range(gap):
             _shuffle(H, a)
             test_rho[i] = a.get()
+            burnin_steps += 1
 
         result = DFGLS(test_rho, trend="c", lags=0)
         if result.pvalue < 0.05:  # Reject non-stationarity
-            return
+            return burnin_steps
 
     # warn user that max_iter was reached
-    warnings.warn(
-        "Burn-in did not converge. Consider increasing guess_gap or max_iter."
-    )
+    warn("Burn-in did not converge. Consider increasing guess_gap or max_iter.")
 
 
 def _shuffle(H, a):
-    e_id1, e_id2 = random.sample(H.edges, 2)
+    e_id1, e_id2 = random.sample(list(H.edges), 2)
     e1 = list(H._edge[e_id1])
     e2 = list(H._edge[e_id2])
     H.random_edge_shuffle(e_id1, e_id2)

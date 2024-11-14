@@ -36,7 +36,7 @@ class Assortativity:
 
     def __init__(self, H=None):
         if H:
-            self.degree = k = H.degree()
+            self._degree = k = H.degree()
             edges = H.edges.members(dtype=dict)
 
             edge_degrees = [
@@ -46,7 +46,7 @@ class Assortativity:
                 if ids[0] != ids[1]
                 for n in ids
             ]
-            self.mean_degree = k1 = np.mean(edge_degrees)
+            self._mean_degree = k1 = np.mean(edge_degrees)
 
             k1k2 = [
                 (k[n1] - k1) * (k[n2] - k1)
@@ -54,18 +54,18 @@ class Assortativity:
                 for n1, n2 in combinations(edges[e], 2)
                 if n1 != n2
             ]
-            self.numerator = np.mean(k1k2).item()
-            self.denominator = np.var(edge_degrees).item()
-            self.num_pairs = len(k1k2)
+            self._numerator = np.mean(k1k2).item()
+            self._denominator = np.var(edge_degrees).item()
+            self._num_pairs = len(k1k2)
         else:
-            self.degree = 0
-            self.mean_degree = 0
-            self.numerator = 0
-            self.denominator = 0
-            self.num_pairs = 0
+            self._degree = {}
+            self._mean_degree = 0
+            self._numerator = 0
+            self._denominator = 0
+            self._num_pairs = 0
 
     def get(self):
-        return self.numerator / self.denominator
+        return self._numerator / self._denominator
 
     def update(self, e1new, e2new, e1, e2):
         """Sets the delta numerator for the hypergraph.
@@ -79,46 +79,42 @@ class Assortativity:
         e1new, e2new : list
             List of nodes that have been shuffled to.
         """
-
+        k1 = self._mean_degree
         k1k2_e1 = np.sum(
             [
-                (self.degree[n1] - self.mean_degree)
-                * (self.degree[n2] - self.mean_degree)
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
                 for n1, n2 in combinations(e1, 2)
             ]
         )
         k1k2_e2 = np.sum(
             [
-                (self.degree[n1] - self.mean_degree)
-                * (self.degree[n2] - self.mean_degree)
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
                 for n1, n2 in combinations(e2, 2)
             ]
         )
         k1k2_e1new = np.sum(
             [
-                (self.degree[n1] - self.mean_degree)
-                * (self.degree[n2] - self.mean_degree)
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
                 for n1, n2 in combinations(e1new, 2)
             ]
         )
         k1k2_e2new = np.sum(
             [
-                (self.degree[n1] - self.mean_degree)
-                * (self.degree[n2] - self.mean_degree)
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
                 for n1, n2 in combinations(e2new, 2)
             ]
         )
-        self.numerator += (
+        self._numerator += (
             (k1k2_e1new + k1k2_e2new) - (k1k2_e1 + k1k2_e2)
-        ) / self.num_pairs
+        ) / self._num_pairs
 
     def copy(self):
         cp = self.__class__()
-        cp.degree = self.degree
-        cp.degree = self.mean_degree
-        cp.numerator = self.numerator
-        cp.denominator = self.denominator
-        cp.num_pairs = self.num_pairs
+        cp._degree = dict(self._degree)
+        cp._mean_degree = self._mean_degree
+        cp._numerator = self._numerator
+        cp._denominator = self._denominator
+        cp._num_pairs = self._num_pairs
         return cp
 
 
