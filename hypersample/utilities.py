@@ -1,11 +1,122 @@
 from collections import Counter, defaultdict
-from itertools import chain, permutations
+from itertools import chain, combinations, permutations
 
 import numpy as np
 import xgi
 from scipy.stats import norm
 
 chaini = chain.from_iterable
+
+__all__ = [
+    "Assortativity",
+    "auto_correlate",
+    "auto_correlation_test",
+    "gale_ryser",
+    "to_array",
+    "fix_degrees",
+    "assortativity",
+]
+
+
+class Assortativity:
+    """Degree assortativity terms for a hypergraph.
+
+    Attributes
+    ----------
+    deg : dict
+        Dictionary of degrees of each node.
+    mean_deg : float
+        Mean degree.
+    num : float
+        Numerator of the degree assortativity.
+    denom : float
+        Denominator of the degree assortativity.
+    size : int
+        Number of edge combinations.
+    """
+
+    def __init__(self, H=None):
+        if H:
+            self._degree = k = H.degree()
+            edges = H.edges.members(dtype=dict)
+
+            edge_degrees = [
+                k[n]
+                for e in H.edges
+                for ids in combinations(edges[e], 2)
+                if ids[0] != ids[1]
+                for n in ids
+            ]
+            self._mean_degree = k1 = np.mean(edge_degrees)
+
+            k1k2 = [
+                (k[n1] - k1) * (k[n2] - k1)
+                for e in H.edges
+                for n1, n2 in combinations(edges[e], 2)
+                if n1 != n2
+            ]
+            self._numerator = np.mean(k1k2).item()
+            self._denominator = np.var(edge_degrees).item()
+            self._num_pairs = len(k1k2)
+        else:
+            self._degree = {}
+            self._mean_degree = 0
+            self._numerator = 0
+            self._denominator = 0
+            self._num_pairs = 0
+
+    def get(self):
+        return self._numerator / self._denominator
+
+    def update(self, e1new, e2new, e1, e2):
+        """Sets the delta numerator for the hypergraph.
+
+        Call this to update `self.a.num`, the new numerator for degree assortativity.
+
+        Parameters
+        ----------
+        e1, e2 : list
+            List of nodes that have been shuffled.
+        e1new, e2new : list
+            List of nodes that have been shuffled to.
+        """
+        k1 = self._mean_degree
+        k1k2_e1 = np.sum(
+            [
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
+                for n1, n2 in combinations(e1, 2)
+            ]
+        )
+        k1k2_e2 = np.sum(
+            [
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
+                for n1, n2 in combinations(e2, 2)
+            ]
+        )
+        k1k2_e1new = np.sum(
+            [
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
+                for n1, n2 in combinations(e1new, 2)
+            ]
+        )
+        k1k2_e2new = np.sum(
+            [
+                (self._degree[n1] - k1) * (self._degree[n2] - k1)
+                for n1, n2 in combinations(e2new, 2)
+            ]
+        )
+        self._numerator += (
+            (k1k2_e1new + k1k2_e2new) - (k1k2_e1 + k1k2_e2)
+        ) / self._num_pairs
+
+    def copy(self):
+        cp = self.__class__()
+        cp._degree = dict(self._degree)
+        cp._mean_degree = self._mean_degree
+        cp._numerator = self._numerator
+        cp._denominator = self._denominator
+        cp._num_pairs = self._num_pairs
+        return cp
 
 
 def auto_correlate(sequence: list[float], lag: int) -> float:
@@ -96,9 +207,11 @@ def auto_correlation_test(sequence: list[float], lag=1, threshold=0.05) -> bool:
 
 
 def assortativity(edges):
+    if isinstance(edges, xgi.Hypergraph):
+        edges = edges.edges.members(dtype=dict)
     k = degrees(edges)
 
-    first_value = next(iter(edges.values()))
+    first_value = list(edges.values())[0]
     if isinstance(first_value, Counter):
         k1k2 = [
             [k[n1], k[n2]]
@@ -117,7 +230,7 @@ def assortativity(edges):
             if n1 != n2 and len(edges[e]) > 1
             # permutations is so that k1 and k2 have the same variance
         ]
-    rho = np.corrcoef(np.array(k1k2).T)[0, 1]
+    rho = np.corrcoef(np.array(k1k2).T)[0, 1].item()
     if np.isnan(rho):
         return 0
     return rho
@@ -125,11 +238,62 @@ def assortativity(edges):
 
 def degrees(edges):
     k = defaultdict(lambda: 0)
-    for e in edges.values():
-        if isinstance(e, Counter):
+    first_value = list(edges.values())[0]
+    if isinstance(first_value, Counter):
+        for e in edges.values():
             for i, d in e.items():
                 k[i] += d
-        else:
+    else:
+        for e in edges.values():
             for i in e:
                 k[i] += 1
     return k
+
+
+def gale_ryser(k1, k2=None):
+    if isinstance(k1, xgi.Hypergraph):
+        k2 = k1.edges.size.asnumpy()
+        k1 = k1.nodes.degree.asnumpy()
+
+    a = to_array(k1, sorted=True)
+    b = to_array(k2)
+
+    m = len(a)
+    for k in range(m):
+        if a[: k + 1].sum() > (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum():
+            return False
+    return True
+
+
+def to_array(x, sorted=False, return_indices=False):
+    if isinstance(x, dict):
+        a = np.array(list(x.values()))
+        idx = np.array(list(x))
+    elif isinstance(x, (list, np.ndarray)):
+        a = np.array(x)
+        idx = np.arange(a.shape[0], dtype=int)
+    else:
+        raise Exception("Invalid sequence type!")
+
+    if sorted:
+        sorted_idx = np.argsort(a)[::-1]
+        idx = idx[sorted_idx]
+        a = a[sorted_idx]
+
+    if return_indices:
+        return idx, a
+    else:
+        return a
+
+
+def fix_degrees(k1, k2):
+    diff = k1.sum() - k2.sum()
+    if diff > 0:
+        for _ in range(int(diff)):
+            i = np.random.randint(0, len(k2))
+            k2[i] += 1
+    else:
+        for _ in range(int(-diff)):
+            i = np.random.randint(0, len(k1))
+            k1[i] += 1
+    return k1, k2

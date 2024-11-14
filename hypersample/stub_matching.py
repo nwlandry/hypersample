@@ -2,14 +2,51 @@ import random
 from collections import Counter, defaultdict
 from itertools import chain
 
+import numpy as np
 import xgi
+
+from .utilities import gale_ryser, to_array
 
 chaini = chain.from_iterable
 
+__all__ = ["smart_stub_matching", "stub_matching"]
+
+
+def smart_stub_matching(k1, k2):
+    idx1, k1 = to_array(k1, sorted=True, return_indices=True)
+    idx2, k2 = to_array(k2, sorted=True, return_indices=True)
+
+    if not np.allclose(k1.sum(), k2.sum()):
+        raise Exception("The sum of degrees and the sum of sizes must be equal!")
+    if not gale_ryser(k1, k2):
+        raise Exception(
+            "Input degree and size sequences must satisfy the Gale-Ryser criterion!"
+        )
+    H = xgi.Hypergraph()
+
+    nzi = np.nonzero(k1)
+    k1 = k1[nzi]
+    idx1 = idx1[nzi]
+
+    for e_id, s in zip(idx2, k2):
+        k1[:s] -= 1
+        edge = set(idx1[:s].tolist())
+        H.add_edge(edge, id=e_id.item())
+        nzi = np.nonzero(
+            k1
+        )  # maybe this can be faster since we only changed the first s entries
+        k1 = k1[nzi]
+        idx1 = idx1[nzi]
+    return H
+
 
 def stub_matching(k1, k2):
-    node_stubs = list(chaini([i] * d for i, d in enumerate(k1)))
-    edge_stubs = list(chaini([i] * d for i, d in enumerate(k2)))
+    idx1, k1 = to_array(k1, return_indices=True)
+    idx2, k2 = to_array(k2, return_indices=True)
+
+    node_stubs = list(chaini([i] * d for i, d in zip(idx1, k1)))
+    edge_stubs = list(chaini([i] * d for i, d in zip(idx2, k2)))
+
     # shuffle the lists
     random.shuffle(edge_stubs)
 
@@ -31,53 +68,3 @@ def loopy_nodes(e):
 
 def get_loopy_edges(edgedict):
     return [edge for edge in edgedict if is_loopy(edgedict[edge])[0]]
-
-
-def fix_loopy_node(n, e1, e2):
-    """
-    i, is the loopy one
-    and contains at least one copy of node i
-    e1 is the bad edge to be fixed
-    e2 is assumed to not contain any copies of node i
-    """
-    # select random node
-    n2 = random.choice(list(e2 - e1))
-    e2[n2] -= 1
-    e1[n2] += 1
-
-    # decrement loop
-    e1[n] -= 1
-    e2[n] += 1
-    return +e1, +e2
-
-
-def fix_single_edge(e_id1, edgedict):
-    e1 = edgedict[e_id1]
-    # e1 is a Counter
-    loopy, n = is_loopy(e1)
-    while loopy:
-        e2, e_id2 = select_second_edge(n, e1, edgedict)
-
-        e1, e2 = fix_loopy_node(n, e1, e2)
-        edgedict[e_id1] = e1
-        edgedict[e_id2] = e2
-        loopy, n = is_loopy(e1)
-
-
-def select_second_edge(n, e1, edgedict):
-    e_id2 = random.randrange(len(edgedict))
-    e2 = edgedict[e_id2]
-
-    while (n in e2) or (e1 >= e2):
-        e_id2 = random.randrange(len(edgedict))
-        e2 = edgedict[e_id2]
-
-    return e2, e_id2
-
-
-def fixed_stub_matching(k1, k2):
-    edgedict = stub_matching(k1, k2)
-    bad_edge_ids = get_loopy_edges(edgedict)
-    for e_id1 in bad_edge_ids:
-        fix_single_edge(e_id1, edgedict)
-    return xgi.Hypergraph({i: set(e) for i, e in edgedict.items()}), edgedict
