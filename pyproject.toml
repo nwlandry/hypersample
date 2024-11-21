@@ -48,6 +48,13 @@ dependencies = [
     "xgi>0.8",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "black",
+    "pytest",
+    "isort",
+]
+
 [tool.setuptools.packages.find]
 where = ["."]
 
