@@ -16,7 +16,7 @@ __all__ = [
 ]
 
 
-def sample(H, nsamples=1, burnin_steps=None, gap=None, shuffle_all=False):
+def sample(H, nsamples=1, burnin_steps=None, gap=None):
     """Main function to sample random hypergraphs.
 
     The function takes the following steps:
@@ -34,9 +34,6 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None, shuffle_all=False):
         Number of samples to generate.
     gap : int
         Number of edge shuffles to perform between each sample.
-    shuffle_all: bool, optional
-        If True, shuffle edges once and iterate through them.
-        If False, randomly sample two edges to shuffle every time.
     gap_algo: callable, optional
         Function to use to estimate the sampling gap.
         Use a lambda over `get_sampling_gap` to pass arguments.
@@ -73,13 +70,8 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None, shuffle_all=False):
     H_list = []
     for _n in range(nsamples):
         for _g in range(gap):
-            if shuffle_all:
-                idx = random.shuffle(H.edges)
-                for i in range(0, len(idx), 2):
-                    H.random_edge_shuffle(idx[i], idx[i + 1])
-            else:
-                e_id1, e_id2 = random.sample(list(H.edges), 2)
-                H.random_edge_shuffle(e_id1, e_id2)
+            e_id1, e_id2 = random.sample(list(H.edges), 2)
+            H.random_edge_shuffle(e_id1, e_id2)
         H_list.append(H.copy())
 
     return H_list
