@@ -1,6 +1,7 @@
-from hypersample import *
 import numpy as np
 import xgi
+
+from hypersample import *
 
 datasets = [
     "congress-bills",
