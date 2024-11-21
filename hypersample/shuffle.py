@@ -136,7 +136,7 @@ def sampling_gap(
     delta_eta = int(delta * num_edges)
 
     # burn-in period
-    burn_in_guess = round(math.log(num_edges))
+    burn_in_guess = 10
     burn_in(H, burnin_steps=burn_in_guess * num_edges)
 
     while d_eta > u:

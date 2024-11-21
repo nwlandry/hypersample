@@ -1,0 +1,21 @@
+from hypersample import *
+import numpy as np
+import xgi
+
+datasets = [
+    "congress-bills",
+    "contact-high-school",
+    "contact-primary-school",
+    "diseasome",
+    "email-enron",
+]
+realizations = 100
+
+bi = np.zeros((len(datasets), realizations))
+for i, d in enumerate(datasets):
+    H = xgi.load_xgi_data(d)
+    for j in range(realizations):
+        bi[i, j] = burn_in(H)
+        print(i, j)
+
+np.savetxt("data/sampling_gap_sequences.csv", bi, delimiter=",")
