@@ -159,7 +159,7 @@ def auto_correlate(sequence: list[float], lag: int) -> float:
     # compute auto-correlation at lag 0
     auto_corr_0 = var * len(sequence)
 
-    return auto_corr / auto_corr_0
+    return (auto_corr / auto_corr_0).item()
 
 
 def auto_correlation_test(sequence: list[float], lag=1, threshold=0.05) -> bool:
