@@ -204,8 +204,8 @@ def burn_in(H, a=None, burnin_steps=None, max_iter=1000, heuristic=False):
     if a is None:
         a = Assortativity(H)
 
-    print("Sampling gap is unknown. Guessing 1000.")
-    gap = 1000
+    print("Sampling gap is unknown. Using heuristic.")
+    gap = min(1000, round(H.num_edges))
 
     burnin_steps = 0
     for _ in range(max_iter):
