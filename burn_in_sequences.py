@@ -20,6 +20,6 @@ for i, d in enumerate(datasets):
     H = smart_stub_matching(k, s)  # this is deterministic
     for j in range(realizations):
         bi[i, j] = burn_in(H)
-        print(i, j)
+        print(i, j, flush=True)
 
 np.savetxt("data/sampling_gap_sequences.csv", bi, delimiter=",")

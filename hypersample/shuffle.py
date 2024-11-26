@@ -90,6 +90,7 @@ def sampling_gap(
     delta=1,
     parallel=True,
     heuristic=False,
+    burnin_steps=None,
 ) -> int:
     """Estimate the sampling gap for a given network.
 
@@ -136,13 +137,15 @@ def sampling_gap(
     delta_eta = int(delta * num_edges)
 
     # burn-in period
-    burn_in_guess = 10
-    burn_in(H, burnin_steps=burn_in_guess * num_edges)
+    if burnin_steps is None:
+        burnin_steps = 10 * num_edges
+    burn_in(H, burnin_steps=burnin_steps)
+
+    chains = [H.copy() for _ in range(C)]
+    alist = [a.copy() for _ in range(C)]
 
     while d_eta > u:
         eta += delta_eta
-        chains = [H.copy() for _ in range(C)]
-        alist = [a.copy() for _ in range(C)]
         d_eta = 0
         if parallel:
             with ProcessPoolExecutor(C) as executor:
@@ -259,4 +262,5 @@ def _process_chain(H, a, eta, T, lag, alpha):
             _shuffle(H, a)
         seq.append(a.get())
     # compute auto-correlation
+    print("Completed!", flush=True)
     return utilities.auto_correlation_test(seq, lag, alpha)

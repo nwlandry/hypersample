@@ -287,13 +287,35 @@ def to_array(x, sorted=False, return_indices=False):
 
 
 def fix_degrees(k1, k2):
+    # fix the sums not matching one another
     diff = k1.sum() - k2.sum()
     if diff > 0:
-        for _ in range(int(diff)):
+        while diff > 0:
             i = np.random.randint(0, len(k2))
             k2[i] += 1
+            diff -= 1
     else:
-        for _ in range(int(-diff)):
+        while diff < 0:
             i = np.random.randint(0, len(k1))
             k1[i] += 1
+            diff += 1
+
+    # a = k1
+    # b = k2
+    # import random
+    # for k in range(n):
+    #     sum1 = a[: k + 1].sum()
+    #     sum2 = (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum()
+
+    #     while sum1 > sum2:
+    #         ids1 = np.where(b < k + 1)
+    #         ids2 = np.where(b >= k + 1)
+    #         # if 
+    #         i = random.choice(ids1)
+    #         j = random.choices(ids2)
+    #         b[i] += 1
+    #         b[j] -= 1
+    #         sum2 = (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum()
+    #         print(sum1, sum2)
+    #     print(k)
     return k1, k2
