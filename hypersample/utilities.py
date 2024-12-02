@@ -81,30 +81,19 @@ class Assortativity:
             List of nodes that have been shuffled to.
         """
         k1 = self._mean_degree
+        k = self._degree
         k1k2_e1 = np.sum(
-            [
-                (self._degree[n1] - k1) * (self._degree[n2] - k1)
-                for n1, n2 in combinations(e1, 2)
-            ]
-        )
+            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1, 2)]
+        ).item()
         k1k2_e2 = np.sum(
-            [
-                (self._degree[n1] - k1) * (self._degree[n2] - k1)
-                for n1, n2 in combinations(e2, 2)
-            ]
-        )
+            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2, 2)]
+        ).item()
         k1k2_e1new = np.sum(
-            [
-                (self._degree[n1] - k1) * (self._degree[n2] - k1)
-                for n1, n2 in combinations(e1new, 2)
-            ]
-        )
+            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1new, 2)]
+        ).item()
         k1k2_e2new = np.sum(
-            [
-                (self._degree[n1] - k1) * (self._degree[n2] - k1)
-                for n1, n2 in combinations(e2new, 2)
-            ]
-        )
+            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2new, 2)]
+        ).item()
         self._numerator += (
             (k1k2_e1new + k1k2_e2new) - (k1k2_e1 + k1k2_e2)
         ) / self._num_pairs
@@ -310,7 +299,7 @@ def fix_degrees(k1, k2):
     #     while sum1 > sum2:
     #         ids1 = np.where(b < k + 1)
     #         ids2 = np.where(b >= k + 1)
-    #         # if 
+    #         # if
     #         i = random.choice(ids1)
     #         j = random.choices(ids2)
     #         b[i] += 1
