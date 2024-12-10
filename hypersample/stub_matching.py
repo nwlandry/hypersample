@@ -37,6 +37,11 @@ def smart_stub_matching(k1, k2):
         )  # maybe this can be faster since we only changed the first s entries
         k1 = k1[nzi]
         idx1 = idx1[nzi]
+
+        # sort in descending order
+        sorted_idx = np.argsort(k1)[::-1]
+        idx1 = idx1[sorted_idx]
+        k1 = k1[sorted_idx]
     return H
 
 
