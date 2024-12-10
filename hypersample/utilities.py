@@ -17,6 +17,7 @@ __all__ = [
     "assortativity",
     "power_law",
     "mean_power_law",
+    "to_imshow_orientation",
 ]
 
 
@@ -377,3 +378,17 @@ def mean_power_law(minval, maxval, alpha):
         num = (minval ** (2 + alpha) - maxval ** (2 + alpha)) / (-alpha - 2)
         den = (minval ** (1 + alpha) - maxval ** (1 + alpha)) / (-alpha - 1)
         return num / den
+
+
+def to_imshow_orientation(A):
+    """
+    Transposes and flips the input array to match the orientation expected by the `imshow` function in matplotlib.
+
+    Parameters:
+        A : ndarray
+            The input array.
+    Returns:
+        ndarray
+            The transposed and flipped array.
+    """
+    return np.flipud(A.T)
