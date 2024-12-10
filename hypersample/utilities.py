@@ -15,6 +15,8 @@ __all__ = [
     "to_array",
     "fix_degrees",
     "assortativity",
+    "power_law",
+    "mean_power_law",
 ]
 
 
@@ -308,3 +310,70 @@ def fix_degrees(k1, k2):
     #         print(sum1, sum2)
     #     print(k)
     return k1, k2
+
+
+def power_law(n, minval, maxval, alpha, seed=None):
+    """
+    Generates a power law distribution of random integers.
+
+    Parameters
+    ----------
+    n : int
+        The number of random integers to generate.
+    minval : int
+        The minimum value of the random integers.
+    maxval : int
+        The maximum value of the random integers.
+    alpha : float
+        The exponent of the power law distribution.
+    seed : int, optional
+        The seed value for the random number generator.
+
+    Returns
+    -------
+    numpy.ndarray
+        An array of random integers following a power law distribution.
+
+    """
+    if seed is not None:
+        np.random.seed(seed)
+    u = np.random.random(n)
+    a = minval ** (1 + alpha)
+    b = maxval ** (1 + alpha)
+
+    if alpha == -1:
+        return np.round(np.exp(np.log(a) + u * (np.log(b) - np.log(a)))).astype(int)
+    else:
+        return np.round((a + u * (b - a)) ** (1 / (1 + alpha))).astype(int)
+
+
+def mean_power_law(minval, maxval, alpha):
+    """
+    Calculates the mean of a power law distribution given the minimum value, maximum value, and alpha.
+
+    Parameters:
+    ----------
+    minval : float
+        The minimum value of the distribution.
+    maxval : float
+        The maximum value of the distribution.
+    alpha : float
+        The exponent of the power law distribution.
+
+    Returns:
+    -------
+    float
+        The mean of the power law distribution.
+    """
+    if alpha == -1:
+        num = maxval - minval
+        den = np.log(maxval) - np.log(minval)
+        return num / den
+    elif alpha == -2:
+        num = np.log(maxval) - np.log(minval)
+        den = 1 / minval - 1 / maxval
+        return num / den
+    else:
+        num = (minval ** (2 + alpha) - maxval ** (2 + alpha)) / (-alpha - 2)
+        den = (minval ** (1 + alpha) - maxval ** (1 + alpha)) / (-alpha - 1)
+        return num / den
