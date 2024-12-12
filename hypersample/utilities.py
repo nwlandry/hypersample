@@ -339,12 +339,14 @@ def power_law(n, minval, maxval, alpha, seed=None):
     if seed is not None:
         np.random.seed(seed)
     u = np.random.random(n)
-    a = minval ** (1 + alpha)
-    b = maxval ** (1 + alpha)
 
     if alpha == -1:
-        return np.round(np.exp(np.log(a) + u * (np.log(b) - np.log(a)))).astype(int)
+        return np.round(
+            np.exp(np.log(minval) + u * (np.log(maxval) - np.log(minval)))
+        ).astype(int)
     else:
+        a = minval ** (1 + alpha)
+        b = maxval ** (1 + alpha)
         return np.round((a + u * (b - a)) ** (1 / (1 + alpha))).astype(int)
 
 
