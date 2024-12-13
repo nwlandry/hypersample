@@ -1,7 +1,8 @@
-from hypersample import *
-import numpy as np
 import json
 
+import numpy as np
+
+from hypersample import *
 
 N = 100
 n_alpha = 61
