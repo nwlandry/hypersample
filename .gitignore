@@ -163,3 +163,4 @@ cython_debug/
 
 test.*
 *.json
+.DS_Store

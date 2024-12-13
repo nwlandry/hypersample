@@ -7,9 +7,7 @@ from .stub_matching import smart_stub_matching
 __all__ = ["hypergraph_configuration_model"]
 
 
-def hypergraph_configuration_model(
-    k, s=None, nsamples=1, burnin_steps=None, gap=None, shuffle_all=False
-):
+def hypergraph_configuration_model(k, s=None, nsamples=1, burnin_steps=None, gap=None):
     if isinstance(k, xgi.Hypergraph):
         H = k.copy()
     elif (
@@ -22,10 +20,4 @@ def hypergraph_configuration_model(
     else:
         raise TypeError("Invalid input arguments!")
 
-    return sample(
-        H,
-        nsamples=nsamples,
-        burnin_steps=burnin_steps,
-        gap=gap,
-        shuffle_all=shuffle_all,
-    )
+    return sample(H, nsamples=nsamples, burnin_steps=burnin_steps, gap=gap)
