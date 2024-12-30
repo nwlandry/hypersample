@@ -41,5 +41,5 @@ data["realizable"] = realizable.tolist()
 data["fixes"] = fixes.tolist()
 datastring = json.dumps(data, indent=2)
 
-with open("data/alpha_vs_beta.json", "w") as file:
+with open("data/power_law_realizability.json", "w") as file:
     file.write(datastring)
