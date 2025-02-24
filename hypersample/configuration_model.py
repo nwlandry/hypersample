@@ -2,7 +2,7 @@ import numpy as np
 import xgi
 
 from .shuffle import sample
-from .stub_matching import smart_stub_matching
+from .stub_matching import bipartite_havel_hakimi
 
 __all__ = ["hypergraph_configuration_model"]
 
@@ -15,7 +15,7 @@ def hypergraph_configuration_model(k, s=None, nsamples=1, burnin_steps=None, gap
         and s is not None
         and isinstance(s, (list, dict, np.array))
     ):
-        H = smart_stub_matching(k, s)
+        H = bipartite_havel_hakimi(k, s)
         argtype = "sequences"
     else:
         raise TypeError("Invalid input arguments!")
