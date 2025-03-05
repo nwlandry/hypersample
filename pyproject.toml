@@ -48,13 +48,6 @@ dependencies = [
     "xgi>0.8",
 ]
 
-[project.optional-dependencies]
-dev = [
-    "black",
-    "pytest",
-    "isort",
-]
-
 [tool.setuptools.packages.find]
 where = ["."]
 
@@ -74,3 +67,8 @@ markers = [
 [tool.isort]
 skip = ["__init__.py", "benchmarks/env"]
 profile = "black"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+]
