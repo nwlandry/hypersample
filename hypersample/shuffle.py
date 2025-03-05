@@ -1,6 +1,8 @@
+import logging
 import math
 import random
 from concurrent.futures import ProcessPoolExecutor
+from typing import List, Tuple, Optional, Union, Any
 from warnings import warn
 
 import numpy as np
@@ -15,42 +17,51 @@ __all__ = [
     "burn_in",
 ]
 
+logger = logging.getLogger(__name__)
 
-def sample(H, nsamples=1, burnin_steps=None, gap=None, return_assortativity=False):
+
+def sample(
+    H: Any,
+    nsamples: int = 1,
+    burnin_steps: Optional[int] = None,
+    gap: Optional[int] = None,
+    return_assortativity: bool = False,
+) -> Union[Any, List[Any], Tuple[List[Any], List[float]]]:
     """Main function to sample random hypergraphs.
 
     The function takes the following steps:
-    1. Attempt to estimate the sampling gap using heuristics.
-    2. Estimate the sampling gap using `gap_algo`. This is usually `get_sampling_gap`.
-    3. Burn-in the hypergraph if this has not been done already.
-    4. Sample the hypergraph `n` times.
-    5. Return the list of sampled hypergraphs.
+    1. Burn-in the hypergraph if needed using the specified or automatic burnin_steps
+    2. Determine the sampling gap if not provided
+    3. Sample the hypergraph `nsamples` times
+    4. Return sampled hypergraphs and optionally assortativity values
 
     Parameters
     ----------
     H: xgi.Hypergraph
         Hypergraph to sample from.
-    n : int, optional
-        Number of samples to generate.
-    gap : int
+    nsamples : int, optional
+        Number of samples to generate. Default is 1.
+    burnin_steps : int, optional
+        Number of edge shuffles to perform during burn-in phase.
+        If None, will be determined automatically.
+    gap : int, optional
         Number of edge shuffles to perform between each sample.
-    gap_algo: callable, optional
-        Function to use to estimate the sampling gap.
-        Use a lambda over `get_sampling_gap` to pass arguments.
-        Example: `lambda E: get_sampling_gap(E, burn_in=1000, T=500, C=10, u=1, lag=1, alpha=0.05)`
+        If None, will be determined automatically.
+    return_assortativity : bool, optional
+        Whether to return assortativity values along with hypergraphs.
+        Default is False.
 
     Returns
     -------
-    list
-        List of sampled hypergraphs.
+    Union[xgi.Hypergraph, List[xgi.Hypergraph], Tuple[List[xgi.Hypergraph], List[float]]]
+        If nsamples=1 and return_assortativity=False: a single hypergraph
+        If nsamples>1 and return_assortativity=False: a list of hypergraphs
+        If return_assortativity=True: a tuple of (list of hypergraphs, list of assortativity values)
 
     Raises
     ------
     ValueError
-        If the sampling gap provided is negative.
-
-    RuntimeError
-        If `gap_algo` fails to estimate the sampling gap (i.e. returns 0 or less).
+        If the sampling gap provided is negative or nsamples is less than 1.
     """
 
     if nsamples < 1:
@@ -94,32 +105,34 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None, return_assortativity=Fals
 
 
 def sampling_gap(
-    H,
-    a=None,
-    T=500,
-    C=10,
-    u=1,
-    lag=1,
-    alpha=0.05,
-    delta=1,
-    parallel=True,
-    heuristic=False,
-    burnin_steps=None,
+    H: Any,
+    a: Optional[Assortativity] = None,
+    T: int = 500,
+    C: int = 10,
+    u: int = 1,
+    lag: int = 1,
+    alpha: float = 0.05,
+    delta: int = 1,
+    parallel: bool = True,
+    heuristic: bool = False,
+    burnin_steps: Optional[int] = None,
 ) -> int:
-    """Estimate the sampling gap for a given network.
+    """Estimate the sampling gap for a given hypergraph.
 
-    Guesses the sampling gap in increments of the number of edges.
-    Executes multiple independent chains and tests for auto-correlation.
-    If less than `u` chains are found to have auto-correlation,
-    we consider the sampling gap to be sufficiently large.
+    Determines the minimum number of edge shuffles needed between samples to ensure
+    statistical independence. Uses multiple independent Markov chains and tests for
+    auto-correlation to find an appropriate gap.
 
     Parameters
     ----------
     H : xgi.Hypergraph
+        The hypergraph for which to estimate the sampling gap
+    a : Assortativity, optional
+        Precomputed assortativity object. If None, one will be created.
     T : int, optional
         Length of each independent chain. By default, 500.
     C : int, optional
-        Number of chains to run. By default, 10
+        Number of chains to run. By default, 10.
     u : int, optional
         Maximum number of chains that can fail the auto-correlation test.
     lag : int, optional
@@ -131,11 +144,15 @@ def sampling_gap(
         Default is 1.
     parallel : bool, optional
         Whether to run chains in parallel using ProcessPoolExecutor.
+    heuristic : bool, optional
+        If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
+    burnin_steps : int, optional
+        Number of edge shuffles to perform during burn-in. If None, uses default.
 
     Returns
     -------
     int
-        Estimated sampling gap.
+        Estimated sampling gap (number of edge shuffles required between samples).
     """
     num_edges = H.num_edges
 
@@ -182,36 +199,44 @@ def sampling_gap(
 
 
 def burn_in(
-    H,
-    a=None,
-    burnin_steps=None,
-    max_iter=1000,
-    heuristic=False,
-    return_assortativity=False,
-):
-    """Burn-in a hypergraph.
+    H: Any,
+    a: Optional[Assortativity] = None,
+    burnin_steps: Optional[int] = None,
+    max_iter: int = 1000,
+    heuristic: bool = False,
+    return_assortativity: bool = False,
+) -> Union[int, Tuple[int, List[float]]]:
+    """Burn-in a hypergraph by repeatedly shuffling its edges.
 
-    Repeatedly shuffles its edges, collecting degree assortativity terms.
-    These terms are then tested for stationarity using the DFGLS test.
-    If the terms are stationary, the hypergraph is considered burned in.
-
-    See also: https://arch.readthedocs.io/en/latest/unitroot/generated/arch.unitroot.DFGLS.html
+    Performs edge shuffles until the hypergraph reaches a stationary distribution.
+    This is determined either by a fixed number of steps or by testing for stationarity
+    using degree assortativity values.
 
     Parameters
     ----------
-    E: EdgeShuffler
-        EdgeShuffler instance to burn-in.
-    guess_gap : int, optional
-        Guess for the sampling gap. Default is 0 (unknown).
-        Order of precedence: guess_gap > E.gap > 1000.
+    H: xgi.Hypergraph
+        Hypergraph to burn-in.
+    a: Assortativity, optional
+        Precomputed assortativity object. If None, one will be created.
+    burnin_steps : int, optional
+        Predefined number of steps to burn-in. If provided, stationarity testing is skipped.
     max_iter : int, optional
-        Maximum number of stationary tests to perform.
+        Maximum number of stationarity tests to perform.
+    heuristic : bool, optional
+        If True, uses a simple heuristic (10 * num_edges) for burnin_steps.
+    return_assortativity : bool, optional
+        Whether to return the assortativity values collected during burn-in.
+
+    Returns
+    -------
+    Union[int, Tuple[int, List[float]]]
+        If return_assortativity=False: The number of burn-in steps performed
+        If return_assortativity=True: A tuple of (burn-in steps, list of assortativity values)
 
     Raises
     ------
     UserWarning
         If the burn-in process fails to converge after `max_iter` iterations.
-        If the sampling gap is unknown and a guess is not provided.
     """
     if heuristic:
         burnin_steps = 10 * H.num_edges
@@ -237,7 +262,7 @@ def burn_in(
     if a is None:
         a = Assortativity(H)
 
-    print("Sampling gap is unknown. Using heuristic.")
+    logger.info("Sampling gap is unknown. Using heuristic.")
     gap = min(1000, round(H.num_edges))
 
     if return_assortativity:
@@ -265,7 +290,20 @@ def burn_in(
     warn("Burn-in did not converge. Consider increasing guess_gap or max_iter.")
 
 
-def _shuffle(H, a):
+def _shuffle(H: Any, a: Assortativity) -> None:
+    """Perform a single edge shuffle and update assortativity.
+
+    Parameters
+    ----------
+    H : xgi.Hypergraph
+        Hypergraph to shuffle
+    a : Assortativity
+        Assortativity object to update after shuffling
+
+    Returns
+    -------
+    None
+    """
     e_id1, e_id2 = random.sample(list(H.edges), 2)
     e1 = list(H._edge[e_id1])
     e2 = list(H._edge[e_id2])
@@ -275,26 +313,30 @@ def _shuffle(H, a):
     a.update(e1new, e2new, e1, e2)
 
 
-def _process_chain(H, a, eta, T, lag, alpha):
-    """Process a single chain for `get_sampling_gap`.
+def _process_chain(
+    H: Any, a: Assortativity, eta: int, T: int, lag: int, alpha: float
+) -> bool:
+    """Process a single Markov chain for sampling gap estimation.
 
     Parameters
     ----------
-    chain : EdgeShuffler
-        EdgeShuffler instance.
+    H : xgi.Hypergraph
+        Hypergraph to use for this chain
+    a : Assortativity
+        Assortativity object for this chain
     eta : int
-        Current guess for the sampling gap.
+        Current guess for the sampling gap
     T : int
-        Length of each independent chain.
+        Length of the Markov chain
     lag : int
-        Lag for the auto-correlation test.
+        Lag for the auto-correlation test
     alpha : float
-        Significance level for the auto-correlation test.
+        Significance level for the auto-correlation test
 
     Returns
     -------
     bool
-        Whether the chain has auto-correlation.
+        True if auto-correlation is detected, False otherwise
     """
     seq = []
     # construct sequence S so that
@@ -304,5 +346,5 @@ def _process_chain(H, a, eta, T, lag, alpha):
             _shuffle(H, a)
         seq.append(a.get())
     # compute auto-correlation
-    print("Completed!", flush=True)
+    logger.info("Completed!")
     return utilities.auto_correlation_test(seq, lag, alpha)
