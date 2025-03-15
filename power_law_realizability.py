@@ -4,7 +4,7 @@ import numpy as np
 
 from hypersample import *
 
-N = 100
+N = 1000
 n_alpha = 61
 n_beta = 61
 realizations = 100
