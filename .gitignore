@@ -165,3 +165,5 @@ test.*
 *.json
 .DS_Store
 *.code-workspace
+
+slurm/

@@ -7,7 +7,7 @@ name = "hypersample"
 dynamic = ["version"]
 description = "Hypersample is a package for generating hypergraph configuration models."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 license = {file = "LICENSE.md"}
 authors = [
     {name = "Yifei (Bell) Luo"},
@@ -48,13 +48,6 @@ dependencies = [
     "xgi>0.8",
 ]
 
-[project.optional-dependencies]
-dev = [
-    "black",
-    "pytest",
-    "isort",
-]
-
 [tool.setuptools.packages.find]
 where = ["."]
 
@@ -74,3 +67,8 @@ markers = [
 [tool.isort]
 skip = ["__init__.py", "benchmarks/env"]
 profile = "black"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+]
