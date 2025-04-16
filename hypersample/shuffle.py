@@ -1,7 +1,6 @@
 import logging
 import random
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from typing import List, Tuple, Optional, Callable
 import warnings
 
 import numpy as np
@@ -26,9 +25,9 @@ logger = logging.getLogger(__name__)
 def sample(
     H: xgi.Hypergraph,
     nsamples: int = 1,
-    burnin_steps: Optional[int] = None,
-    gap: Optional[int] = None,
-) -> List[xgi.Hypergraph]:
+    burnin_steps: int | None = None,
+    gap: int | None = None,
+) -> list[xgi.Hypergraph]:
     """Generate random hypergraph samples through edge shuffling.
 
     This function shuffles the edges of the input hypergraph to produce
@@ -41,16 +40,16 @@ def sample(
         Input hypergraph to sample from. This hypergraph WILL be modified.
     nsamples : int, default=1
         Number of hypergraph samples to generate.
-    burnin_steps : Optional[int], default=None
+    burnin_steps : int | None, default=None
         Number of edge shuffles to perform during burn-in phase.
         If None, will be determined automatically.
-    gap : Optional[int], default=None
+    gap : int | None, default=None
         Number of edge shuffles to perform between each sample.
         If None, will be determined automatically for nsamples > 1.
 
     Returns
     -------
-    List[xgi.Hypergraph]
+    list[xgi.Hypergraph]
         A list containing the generated hypergraph samples.
         The first element is always the modified input hypergraph.
         Returns a list of length 1 when nsamples=1.
@@ -97,9 +96,9 @@ def sample(
 def sample_with_assortativity(
     H: xgi.Hypergraph,
     nsamples: int = 1,
-    burnin_steps: Optional[int] = None,
-    gap: Optional[int] = None,
-) -> Tuple[List[xgi.Hypergraph], List[float]]:
+    burnin_steps: int | None = None,
+    gap: int | None = None,
+) -> tuple[list[xgi.Hypergraph], list[float]]:
     """Generate random hypergraph samples and track assortativity values.
 
     Similar to sample(), but also tracks and returns assortativity values
@@ -111,16 +110,16 @@ def sample_with_assortativity(
         Input hypergraph to sample from. This hypergraph WILL be modified.
     nsamples : int, default=1
         Number of hypergraph samples to generate.
-    burnin_steps : Optional[int], default=None
+    burnin_steps : int | None, default=None
         Number of edge shuffles to perform during burn-in phase.
         If None, will be determined automatically.
-    gap : Optional[int], default=None
+    gap : int | None, default=None
         Number of edge shuffles to perform between each sample.
         If None, will be determined automatically for nsamples > 1.
 
     Returns
     -------
-    Tuple[List[xgi.Hypergraph], List[float]]
+    tuple[list[xgi.Hypergraph], list[float]]
         A tuple containing:
         - A list of hypergraph samples (of length 1 when nsamples=1)
         - A list of assortativity values
@@ -169,7 +168,7 @@ def sample_with_assortativity(
 
 def burn_in(
     H: xgi.Hypergraph,
-    burnin_steps: Optional[int] = None,
+    burnin_steps: int | None = None,
     max_iter: int = 1000,
     heuristic: bool = False,
 ) -> int:
@@ -182,7 +181,7 @@ def burn_in(
     ----------
     H: xgi.Hypergraph
         Hypergraph to burn-in. This hypergraph WILL be modified.
-    burnin_steps : Optional[int], default=None
+    burnin_steps : int | None, default=None
         Predefined number of steps to burn-in. If provided, stationarity testing is skipped.
     max_iter : int, default=1000
         Maximum number of stationarity tests to perform.
@@ -235,11 +234,11 @@ def burn_in(
 
 def burn_in_with_assortativity(
     H: xgi.Hypergraph,
-    a: Optional[Assortativity] = None,
-    burnin_steps: Optional[int] = None,
+    a: Assortativity | None = None,
+    burnin_steps: int | None = None,
     max_iter: int = 1000,
     heuristic: bool = False,
-) -> Tuple[int, List[float]]:
+) -> tuple[int, list[float]]:
     """Burn-in a hypergraph and track assortativity values.
 
     Similar to burn_in(), but also tracks and returns assortativity values.
@@ -248,9 +247,9 @@ def burn_in_with_assortativity(
     ----------
     H: xgi.Hypergraph
         Hypergraph to burn-in. This hypergraph WILL be modified.
-    a: Optional[Assortativity], default=None
+    a: Assortativity | None, default=None
         Precomputed assortativity object. If None, one will be created.
-    burnin_steps : Optional[int], default=None
+    burnin_steps : int | None, default=None
         Predefined number of steps to burn-in. If provided, stationarity testing is skipped.
     max_iter : int, default=1000
         Maximum number of stationarity tests to perform.
@@ -259,7 +258,7 @@ def burn_in_with_assortativity(
 
     Returns
     -------
-    Tuple[int, List[float]]
+    tuple[int, list[float]]
         A tuple containing:
         - The number of burn-in steps performed
         - A list of assortativity values collected during burn-in
@@ -311,7 +310,7 @@ def burn_in_with_assortativity(
 
 def sampling_gap(
     H: xgi.Hypergraph,
-    a: Optional[Assortativity] = None,
+    a: Assortativity | None = None,
     T: int = 500,
     C: int = 10,
     u: int = 1,
@@ -320,7 +319,7 @@ def sampling_gap(
     delta: int = 1,
     parallel: bool = True,
     heuristic: bool = False,
-    burnin_steps: Optional[int] = None,
+    burnin_steps: int | None = None,
 ) -> int:
     """Estimate the sampling gap for a given hypergraph.
 
@@ -332,7 +331,7 @@ def sampling_gap(
     ----------
     H : xgi.Hypergraph
         The hypergraph for which to estimate the sampling gap. This hypergraph WILL be modified.
-    a : Optional[Assortativity], default=None
+    a : Assortativity | None, default=None
         Precomputed assortativity object. If None, one will be created.
     T : int, default=500
         Length of each independent chain.
@@ -350,7 +349,7 @@ def sampling_gap(
         Whether to run chains in parallel using ProcessPoolExecutor.
     heuristic : bool, default=False
         If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
-    burnin_steps : Optional[int], default=None
+    burnin_steps : int | None, default=None
         Number of edge shuffles to perform during burn-in. If None, uses default.
 
     Returns

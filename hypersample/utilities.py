@@ -1,6 +1,5 @@
 from collections import Counter, defaultdict
 from itertools import chain, combinations, permutations
-from typing import Dict, List, Union, Tuple, Optional, Any, Callable, Set
 
 import numpy as np
 import xgi
@@ -32,7 +31,7 @@ class Assortativity:
 
     Attributes
     ----------
-    _degree : Dict[int, int]
+    _degree : dict[int, int]
         Dictionary mapping node IDs to their degrees.
     _mean_degree : float
         Mean degree across all node-edge connections.
@@ -44,7 +43,7 @@ class Assortativity:
         Number of node pairs considered in assortativity calculation.
     """
 
-    def __init__(self, H: Optional[xgi.Hypergraph] = None) -> None:
+    def __init__(self, H: xgi.Hypergraph | None = None) -> None:
         """Initialize assortativity metrics for a hypergraph.
         
         Parameters
@@ -93,18 +92,18 @@ class Assortativity:
         """
         return self._numerator / self._denominator
 
-    def update(self, e1new: List[int], e2new: List[int], e1: List[int], e2: List[int]) -> None:
+    def update(self, e1new: list[int], e2new: list[int], e1: list[int], e2: list[int]) -> None:
         """Update assortativity metrics after edge shuffle.
         
         Parameters
         ----------
-        e1new : List[int]
+        e1new : list[int]
             First new edge after shuffling.
-        e2new : List[int]
+        e2new : list[int]
             Second new edge after shuffling.
-        e1 : List[int]
+        e1 : list[int]
             First edge before shuffling.
-        e2 : List[int]
+        e2 : list[int]
             Second edge before shuffling.
         """
         k1 = self._mean_degree
@@ -144,12 +143,12 @@ class Assortativity:
         return cp
 
 
-def auto_correlate(sequence: List[float], lag: int) -> float:
+def auto_correlate(sequence: list[float], lag: int) -> float:
     """Compute auto-correlation of a sequence at a given lag.
 
     Parameters
     ----------
-    sequence : List[float]
+    sequence : list[float]
         Sequence of numerical values
     lag : int
         Lag at which to compute auto-correlation
@@ -187,12 +186,12 @@ def auto_correlate(sequence: List[float], lag: int) -> float:
     return (auto_corr / auto_corr_0).item()
 
 
-def auto_correlation_test(sequence: List[float], lag: int = 1, threshold: float = 0.05) -> bool:
+def auto_correlation_test(sequence: list[float], lag: int = 1, threshold: float = 0.05) -> bool:
     """Test if auto-correlation at a given lag is statistically significant.
 
     Parameters
     ----------
-    sequence : List[float]
+    sequence : list[float]
         Sequence of numerical values
     lag : int, default=1
         Lag at which to compute auto-correlation
@@ -231,12 +230,12 @@ def auto_correlation_test(sequence: List[float], lag: int = 1, threshold: float 
     return std_corr > z_critical
 
 
-def assortativity(edges: Union[xgi.Hypergraph, Dict]) -> float:
+def assortativity(edges: xgi.Hypergraph | dict) -> float:
     """Calculate degree assortativity coefficient for a hypergraph.
     
     Parameters
     ----------
-    edges : Union[xgi.Hypergraph, Dict]
+    edges : xgi.Hypergraph | dict
         Either a Hypergraph object or a dictionary of edges
         
     Returns
@@ -286,18 +285,18 @@ def assortativity(edges: Union[xgi.Hypergraph, Dict]) -> float:
     return rho
 
 
-def degrees(edges: Dict) -> Dict[int, int]:
+def degrees(edges: dict) -> dict[int, int]:
     """Calculate node degrees from a dictionary of edges.
     
     Parameters
     ----------
-    edges : Dict
+    edges : dict
         Dictionary of edges where keys are edge IDs and values are lists of nodes
         or Counters of nodes (for weighted hypergraphs)
         
     Returns
     -------
-    Dict[int, int]
+    dict[int, int]
         Dictionary mapping node IDs to their degrees
     """
     k = defaultdict(lambda: 0)
@@ -316,15 +315,15 @@ def degrees(edges: Dict) -> Dict[int, int]:
     return k
 
 
-def gale_ryser(k1: Union[xgi.Hypergraph, np.ndarray, List, Dict], 
-               k2: Optional[Union[np.ndarray, List, Dict]] = None) -> bool:
+def gale_ryser(k1: xgi.Hypergraph | np.ndarray | list | dict, 
+               k2: np.ndarray | list | dict | None = None) -> bool:
     """Implement the Gale-Ryser theorem to test if degree sequences are graphical.
     
     Parameters
     ----------
-    k1 : Union[xgi.Hypergraph, np.ndarray, List, Dict]
+    k1 : xgi.Hypergraph | np.ndarray | list | dict
         Node degree sequence or a Hypergraph object
-    k2 : Optional[Union[np.ndarray, List, Dict]], default=None
+    k2 : np.ndarray | list | dict | None, default=None
         Edge size sequence (not needed if k1 is a Hypergraph)
         
     Returns
@@ -354,14 +353,14 @@ def gale_ryser(k1: Union[xgi.Hypergraph, np.ndarray, List, Dict],
     return True
 
 
-def to_array(x: Union[Dict, List, np.ndarray], 
+def to_array(x: dict | list | np.ndarray, 
              sorted: bool = False, 
-             return_indices: bool = False) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+             return_indices: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     """Convert various data structures to numpy arrays.
     
     Parameters
     ----------
-    x : Union[Dict, List, np.ndarray]
+    x : dict | list | np.ndarray
         Input data structure to convert
     sorted : bool, default=False
         Whether to sort the array in descending order
@@ -370,7 +369,7 @@ def to_array(x: Union[Dict, List, np.ndarray],
         
     Returns
     -------
-    Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]
+    np.ndarray | tuple[np.ndarray, np.ndarray]
         Array of values and optionally indices
         
     Raises
@@ -398,7 +397,7 @@ def to_array(x: Union[Dict, List, np.ndarray],
         return a
 
 
-def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Adjust degree sequences to satisfy sum constraints for hypergraph construction.
     
     Parameters
@@ -410,7 +409,7 @@ def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> Tuple[np.ndarray, np.ndarray]
         
     Returns
     -------
-    Tuple[np.ndarray, np.ndarray]
+    tuple[np.ndarray, np.ndarray]
         Adjusted node degree and edge size sequences
         
     Notes
@@ -456,7 +455,7 @@ def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> Tuple[np.ndarray, np.ndarray]
     return k1, k2
 
 
-def power_law(n: int, minval: int, maxval: int, alpha: float, seed: Optional[int] = None) -> np.ndarray:
+def power_law(n: int, minval: int, maxval: int, alpha: float, seed: int | None = None) -> np.ndarray:
     """
     Generates a power law distribution of random integers.
 
