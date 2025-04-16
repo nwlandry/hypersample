@@ -1,9 +1,9 @@
 import json
 
 import numpy as np
+from scipy.stats import nbinom
 
 from hypersample import *
-from scipy.stats import nbinom
 
 N = 100
 n_var1 = 61

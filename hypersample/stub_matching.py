@@ -9,10 +9,10 @@ from .utilities import gale_ryser, to_array
 
 chaini = chain.from_iterable
 
-__all__ = ["smart_stub_matching", "stub_matching"]
+__all__ = ["bipartite_havel_hakimi", "stub_matching"]
 
 
-def smart_stub_matching(k1, k2):
+def bipartite_havel_hakimi(k1, k2):
     idx1, k1 = to_array(k1, sorted=True, return_indices=True)
     idx2, k2 = to_array(k2, sorted=True, return_indices=True)
 
