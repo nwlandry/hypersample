@@ -23,7 +23,7 @@ __all__ = [
 
 class Assortativity:
     """Class for calculating and tracking degree assortativity in a hypergraph.
-    
+
     This class computes the degree assortativity coefficient for hypergraphs,
     defined as the Pearson correlation coefficient of the degrees at either ends
     of edges. It efficiently tracks the assortativity and provides methods to
@@ -45,7 +45,7 @@ class Assortativity:
 
     def __init__(self, H: xgi.Hypergraph | None = None) -> None:
         """Initialize assortativity metrics for a hypergraph.
-        
+
         Parameters
         ----------
         H : xgi.Hypergraph, optional
@@ -55,7 +55,7 @@ class Assortativity:
         if H:
             self._degree = k = H.degree()
             edges = H.edges.members(dtype=dict)
-            
+
             edge_degrees = [
                 k[n]
                 for e in H.edges
@@ -64,7 +64,7 @@ class Assortativity:
                 for n in ids
             ]
             self._mean_degree = k1 = np.mean(edge_degrees)
-            
+
             k1k2 = [
                 (k[n1] - k1) * (k[n2] - k1)
                 for e in H.edges
@@ -83,18 +83,20 @@ class Assortativity:
 
     def get(self) -> float:
         """Get the assortativity coefficient.
-        
+
         Returns
         -------
         float
-            The assortativity coefficient, computed as the ratio of the numerator 
+            The assortativity coefficient, computed as the ratio of the numerator
             to the denominator.
         """
         return self._numerator / self._denominator
 
-    def update(self, e1new: list[int], e2new: list[int], e1: list[int], e2: list[int]) -> None:
+    def update(
+        self, e1new: list[int], e2new: list[int], e1: list[int], e2: list[int]
+    ) -> None:
         """Update assortativity metrics after edge shuffle.
-        
+
         Parameters
         ----------
         e1new : list[int]
@@ -108,7 +110,7 @@ class Assortativity:
         """
         k1 = self._mean_degree
         k = self._degree
-        
+
         k1k2_e1 = np.sum(
             [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1, 2)]
         ).item()
@@ -121,14 +123,14 @@ class Assortativity:
         k1k2_e2new = np.sum(
             [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2new, 2)]
         ).item()
-        
+
         self._numerator += (
             (k1k2_e1new + k1k2_e2new) - (k1k2_e1 + k1k2_e2)
         ) / self._num_pairs
 
-    def copy(self) -> 'Assortativity':
+    def copy(self) -> "Assortativity":
         """Create a copy of this Assortativity object.
-        
+
         Returns
         -------
         Assortativity
@@ -186,7 +188,9 @@ def auto_correlate(sequence: list[float], lag: int) -> float:
     return (auto_corr / auto_corr_0).item()
 
 
-def auto_correlation_test(sequence: list[float], lag: int = 1, threshold: float = 0.05) -> bool:
+def auto_correlation_test(
+    sequence: list[float], lag: int = 1, threshold: float = 0.05
+) -> bool:
     """Test if auto-correlation at a given lag is statistically significant.
 
     Parameters
@@ -211,7 +215,7 @@ def auto_correlation_test(sequence: list[float], lag: int = 1, threshold: float 
     """
     t = len(sequence)
     auto_corr = auto_correlate(sequence, lag)
-    
+
     # Calculate expected center and variance under null hypothesis
     center = -(t - lag) / (t * (t - 1))
     var = (
@@ -232,20 +236,20 @@ def auto_correlation_test(sequence: list[float], lag: int = 1, threshold: float 
 
 def assortativity(edges: xgi.Hypergraph | dict) -> float:
     """Calculate degree assortativity coefficient for a hypergraph.
-    
+
     Parameters
     ----------
     edges : xgi.Hypergraph | dict
         Either a Hypergraph object or a dictionary of edges
-        
+
     Returns
     -------
     float
         The degree assortativity coefficient (Pearson correlation)
-        
+
     Notes
     -----
-    Assortativity measures the tendency of nodes to connect to other nodes with 
+    Assortativity measures the tendency of nodes to connect to other nodes with
     similar degrees. Values range from -1 (disassortative) to 1 (assortative).
     """
     if isinstance(edges, xgi.Hypergraph):
@@ -271,14 +275,14 @@ def assortativity(edges: xgi.Hypergraph | dict) -> float:
             if n1 != n2 and len(edges[e]) > 1
             # permutations is so that k1 and k2 have the same variance
         ]
-    
+
     # Return 0 if no valid pairs were found
     if not k1k2:
         return 0
-    
+
     # Calculate Pearson correlation coefficient
     rho = np.corrcoef(np.array(k1k2).T)[0, 1].item()
-    
+
     # Handle NaN results (can happen with constant degrees)
     if np.isnan(rho):
         return 0
@@ -287,13 +291,13 @@ def assortativity(edges: xgi.Hypergraph | dict) -> float:
 
 def degrees(edges: dict) -> dict[int, int]:
     """Calculate node degrees from a dictionary of edges.
-    
+
     Parameters
     ----------
     edges : dict
         Dictionary of edges where keys are edge IDs and values are lists of nodes
         or Counters of nodes (for weighted hypergraphs)
-        
+
     Returns
     -------
     dict[int, int]
@@ -301,7 +305,7 @@ def degrees(edges: dict) -> dict[int, int]:
     """
     k = defaultdict(lambda: 0)
     first_value = list(edges.values())[0]
-    
+
     if isinstance(first_value, Counter):
         # Handle weighted hypergraphs
         for e in edges.values():
@@ -315,25 +319,27 @@ def degrees(edges: dict) -> dict[int, int]:
     return k
 
 
-def gale_ryser(k1: xgi.Hypergraph | np.ndarray | list | dict, 
-               k2: np.ndarray | list | dict | None = None) -> bool:
+def gale_ryser(
+    k1: xgi.Hypergraph | np.ndarray | list | dict,
+    k2: np.ndarray | list | dict | None = None,
+) -> bool:
     """Implement the Gale-Ryser theorem to test if degree sequences are graphical.
-    
+
     Parameters
     ----------
     k1 : xgi.Hypergraph | np.ndarray | list | dict
         Node degree sequence or a Hypergraph object
     k2 : np.ndarray | list | dict | None, default=None
         Edge size sequence (not needed if k1 is a Hypergraph)
-        
+
     Returns
     -------
     bool
         True if the degree sequences can form a valid hypergraph, False otherwise
-        
+
     Notes
     -----
-    The Gale-Ryser theorem provides a necessary and sufficient condition for 
+    The Gale-Ryser theorem provides a necessary and sufficient condition for
     two sequences to be the degree sequence and edge size sequence of a bipartite graph.
     """
     if isinstance(k1, xgi.Hypergraph):
@@ -353,11 +359,11 @@ def gale_ryser(k1: xgi.Hypergraph | np.ndarray | list | dict,
     return True
 
 
-def to_array(x: dict | list | np.ndarray, 
-             sorted: bool = False, 
-             return_indices: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+def to_array(
+    x: dict | list | np.ndarray, sorted: bool = False, return_indices: bool = False
+) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
     """Convert various data structures to numpy arrays.
-    
+
     Parameters
     ----------
     x : dict | list | np.ndarray
@@ -366,12 +372,12 @@ def to_array(x: dict | list | np.ndarray,
         Whether to sort the array in descending order
     return_indices : bool, default=False
         Whether to return original indices along with values
-        
+
     Returns
     -------
     np.ndarray | tuple[np.ndarray, np.ndarray]
         Array of values and optionally indices
-        
+
     Raises
     ------
     Exception
@@ -399,19 +405,19 @@ def to_array(x: dict | list | np.ndarray,
 
 def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Adjust degree sequences to satisfy sum constraints for hypergraph construction.
-    
+
     Parameters
     ----------
     k1 : np.ndarray
         Node degree sequence
     k2 : np.ndarray
         Edge size sequence
-        
+
     Returns
     -------
     tuple[np.ndarray, np.ndarray]
         Adjusted node degree and edge size sequences
-        
+
     Notes
     -----
     This function ensures that the sum of node degrees equals the sum of edge sizes,
@@ -419,7 +425,7 @@ def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     """
     # Fix the sums not matching one another
     diff = k1.sum() - k2.sum()
-    
+
     if diff > 0:
         # Node degrees sum is larger - increase edge sizes
         while diff > 0:
@@ -451,11 +457,13 @@ def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     #         sum2 = (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum()
     #         print(sum1, sum2)
     #     print(k)
-    
+
     return k1, k2
 
 
-def power_law(n: int, minval: int, maxval: int, alpha: float, seed: int | None = None) -> np.ndarray:
+def power_law(
+    n: int, minval: int, maxval: int, alpha: float, seed: int | None = None
+) -> np.ndarray:
     """
     Generates a power law distribution of random integers.
 
@@ -536,7 +544,7 @@ def to_imshow_orientation(A: np.ndarray) -> np.ndarray:
     ----------
     A : np.ndarray
         The input array.
-        
+
     Returns
     -------
     np.ndarray
