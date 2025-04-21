@@ -2,3 +2,4 @@ arch >= 7.0
 numpy
 scipy
 xgi > 0.8
+joblib

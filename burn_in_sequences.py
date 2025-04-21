@@ -1,31 +1,35 @@
+import os
+from sys import argv, platform
+
 import numpy as np
 import xgi
+from joblib import Parallel, delayed
 
 from hypersample import *
 
-datasets = [
-    "contact-high-school",
-    "contact-primary-school",
-    "diseasome",
-    "email-enron",
-    "invs13",
-    "invs15",
-    "plant-pollinator-mpl-015",
-    "plant-pollinator-mpl-016",
-    "plant-pollinator-mpl-049",
-    "plant-pollinator-mpl-062",
-    "sfhh-conference",
-]
+data_folder = "data"
+
 realizations = 100
 
-bi = np.zeros((len(datasets), realizations))
-for i, d in enumerate(datasets):
-    H = xgi.load_xgi_data(d)
-    k = H.nodes.degree.asnumpy()
-    s = H.edges.size.asnumpy()
-    H = bipartite_havel_hakimi(k, s)  # this is deterministic
-    for j in range(realizations):
-        bi[i, j] = burn_in(H.copy())
-        print(i, j, flush=True)
+dataset = argv[1]
 
-np.savetxt("data/sampling_gap_sequences.csv", bi, delimiter=",")
+if platform == "linux" or platform == "linux2":
+    num_threads = len(os.sched_getaffinity(0))
+elif platform == "darwin" or platform == "win32":
+    num_threads = os.cpu_count()
+
+H = xgi.load_xgi_data(dataset)
+k = H.nodes.degree.asnumpy()
+s = H.edges.size.asnumpy()
+H = bipartite_havel_hakimi(k, s)
+
+bi = np.zeros(realizations)
+
+bi = Parallel(n_jobs=num_threads)(
+    delayed(burn_in)(
+        H.copy(),
+    )
+    for _ in range(realizations)
+)
+
+np.savetxt(f"{data_folder}/burn-in_sequences_{dataset}.csv", bi, delimiter=",")
