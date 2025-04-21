@@ -1,4 +1,3 @@
-import logging
 import random
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import warnings
@@ -18,18 +17,105 @@ __all__ = [
     "burn_in_with_assortativity",
 ]
 
-logger = logging.getLogger(__name__)
-
-# ----- Core sampling functions -----
-
-
 def sample(
-    H: xgi.Hypergraph,
-    nsamples: int = 1,
-    burnin_steps: int | None = None,
-    gap: int | None = None,
-) -> list[xgi.Hypergraph]:
-    """Generate random hypergraph samples through edge shuffling.
+    H,
+    nsamples=1,
+    burnin_steps=None,
+    gap=None,
+    heuristic=True,
+    return_assortativity=False,
+):
+    """Main function to sample random hypergraphs.
+
+    The function takes the following steps:
+    1. Attempt to estimate the sampling gap using heuristics.
+    2. Estimate the sampling gap using `gap_algo`. This is usually `get_sampling_gap`.
+    3. Burn-in the hypergraph if this has not been done already.
+    4. Sample the hypergraph `n` times.
+    5. Return the list of sampled hypergraphs.
+
+    Parameters
+    ----------
+    H: xgi.Hypergraph
+        Hypergraph to sample from.
+    n : int, optional
+        Number of samples to generate.
+    gap : int
+        Number of edge shuffles to perform between each sample.
+    gap_algo: callable, optional
+        Function to use to estimate the sampling gap.
+        Use a lambda over `get_sampling_gap` to pass arguments.
+        Example: `lambda E: get_sampling_gap(E, burn_in=1000, T=500, C=10, u=1, lag=1, alpha=0.05)`
+
+    Returns
+    -------
+    list
+        List of sampled hypergraphs.
+
+    Raises
+    ------
+    ValueError
+        If the sampling gap provided is negative.
+
+    RuntimeError
+        If `gap_algo` fails to estimate the sampling gap (i.e. returns 0 or less).
+    """
+
+    if nsamples < 1:
+        raise ValueError("Number of samples must be positive.")
+
+    if gap is None and nsamples > 1:
+        gap = sampling_gap(H, heuristic=heuristic)
+    elif gap < 0:
+        raise ValueError("Sampling gap must be non-negative.")
+
+    if return_assortativity:
+        a = Assortativity(H)
+        a_list = burn_in(
+            H,
+            a=a,
+            burnin_steps=burnin_steps,
+            heuristic=heuristic,
+            return_assortativity=True,
+        )[1]
+    else:
+        burn_in(H, burnin_steps=burnin_steps, heuristic=heuristic)
+
+    if nsamples == 1:
+        return H
+    else:
+        H_list = [H]
+        for _n in range(nsamples - 1):
+            for _g in range(gap):
+                if return_assortativity:
+                    _shuffle(H, a)
+                    a_list.append(a.get())
+                else:
+                    e_id1, e_id2 = random.sample(list(H.edges), 2)
+                    H.random_edge_shuffle(e_id1, e_id2)
+
+            H_list.append(H.copy())
+
+    if return_assortativity:
+        return H_list, a_list
+    else:
+        return H_list
+
+
+def sampling_gap(
+    H,
+    a=None,
+    T=500,
+    C=10,
+    u=1,
+    lag=1,
+    alpha=0.05,
+    delta=1,
+    parallel=False,
+    heuristic=False,
+    burnin_steps=None,
+) -> int:
+    """Estimate the sampling gap for a given network.
 
     This function shuffles the edges of the input hypergraph to produce
     statistically independent samples. The input hypergraph H is
@@ -215,7 +301,81 @@ def burn_in(
     Returns
     -------
     int
-        The number of burn-in steps performed
+        Estimated sampling gap.
+    """
+    num_edges = H.num_edges
+
+    if heuristic:
+        return 2 * num_edges
+
+    if a is None:
+        a = Assortativity(H)
+
+    # TODO: refine this guess
+    eta = num_edges
+    d_eta = C
+    delta_eta = int(delta * num_edges)
+
+    # burn-in period
+    if burnin_steps is None:
+        burnin_steps = 10 * num_edges
+
+    burn_in(H, burnin_steps=burnin_steps)
+
+    chains = [H.copy() for _ in range(C)]
+    alist = [a.copy() for _ in range(C)]
+
+    while d_eta > u:
+        eta += delta_eta
+        d_eta = 0
+        if parallel:
+            with ProcessPoolExecutor(C) as executor:
+                results = executor.map(
+                    _process_chain,
+                    chains,
+                    alist,
+                    [eta] * C,
+                    [T] * C,
+                    [lag] * C,
+                    [alpha] * C,
+                )
+                d_eta = sum(results)
+        else:
+            for a, chain in zip(alist, chains):
+                if _process_chain(chain, a, eta, T, lag, alpha):
+                    d_eta += 1
+
+    return eta
+
+
+def burn_in(
+    H,
+    a=None,
+    burnin_steps=None,
+    max_iter=1000,
+    heuristic=False,
+    return_assortativity=False,
+    p=0.05,
+):
+    """Burn-in a hypergraph.
+
+    Repeatedly shuffles its edges, collecting degree assortativity terms.
+    These terms are then tested for stationarity using the DFGLS test.
+    If the terms are stationary, the hypergraph is considered burned in.
+
+    See also: https://arch.readthedocs.io/en/latest/unitroot/generated/arch.unitroot.DFGLS.html
+
+    Parameters
+    ----------
+    E: EdgeShuffler
+        EdgeShuffler instance to burn-in.
+    guess_gap : int, optional
+        Guess for the sampling gap. Default is 0 (unknown).
+        Order of precedence: guess_gap > E.gap > 1000.
+    max_iter : int, optional
+        Maximum number of stationary tests to perform.
+    p : float, optional
+        The significance of the DFGLS test, default 0.05.
 
     Raises
     ------
@@ -321,7 +481,10 @@ def _burn_in_common(
     if heuristic:
         burnin_steps = 10 * H.num_edges
 
-    # If burnin_steps is provided, perform fixed-step burn-in
+    if a is None and return_assortativity:
+        a = Assortativity(H)
+        a_list = [a.get()]
+
     if burnin_steps is not None and burnin_steps >= 0:
         for _ in range(burnin_steps):
             _shuffle(H, assortativity)
@@ -329,11 +492,19 @@ def _burn_in_common(
                 assortativity_values.append(assortativity.get())
         return burnin_steps, assortativity_values
 
-    # Otherwise perform automatic burn-in detection
-    logger.info("Sampling gap is unknown. Using heuristic for initial guess.")
+        if return_assortativity:
+            return burnin_steps, a_list
+        else:
+            return burnin_steps
+
+    print("Sampling gap is unknown. Using heuristic.")
     gap = min(1000, round(H.num_edges))
 
-    total_steps = 0
+    a = Assortativity(H)
+    if return_assortativity:
+        a_list = [a.get()]
+
+    burnin_steps = 0
     for _ in range(max_iter):
         test_rho = np.zeros(gap)
         for i in range(gap):
@@ -346,8 +517,11 @@ def _burn_in_common(
 
         # Test for stationarity
         result = DFGLS(test_rho, trend="c", lags=0)
-        if result.pvalue < 0.05:  # Reject non-stationarity
-            return total_steps, assortativity_values
+        if result.pvalue < p:  # Reject non-stationarity
+            if return_assortativity:
+                return burnin_steps, a_list
+            else:
+                return burnin_steps
 
     # Warn if burn-in didn't converge
     warnings.warn("Burn-in did not converge. Consider increasing max_iter.")
@@ -511,7 +685,8 @@ def _process_chain(
     for _t in range(T):
         for _e in range(eta):
             _shuffle(H, a)
-        sequence.append(a.get())
+        seq.append(a.get())
+    # compute auto-correlation
 
-    # Test for autocorrelation
-    return utilities.auto_correlation_test(sequence, lag, alpha)
+    print("Completed!", flush=True)
+    return utilities.auto_correlation_test(seq, lag, alpha)
