@@ -9,7 +9,7 @@ from hypersample import *
 
 data_folder = "data"
 
-realizations = 100
+realizations = 1000
 
 dataset = argv[1]
 

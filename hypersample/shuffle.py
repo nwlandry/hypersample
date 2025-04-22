@@ -1,5 +1,5 @@
 import random
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from warnings import warn
 
 import numpy as np
@@ -173,17 +173,20 @@ def sampling_gap(
         gap_estimate += gap_increment
         failed_chains = 0
         if parallel:
-            with ProcessPoolExecutor(C) as executor:
-                results = executor.map(
-                    _process_chain,
-                    chains,
-                    chain_assortativities,
-                    [gap_estimate] * C,
-                    [T] * C,
-                    [lag] * C,
-                    [alpha] * C,
-                )
-                failed_chains = sum(results)
+            with ProcessPoolExecutor() as executor:
+                futures = [
+                    executor.submit(
+                        _process_chain, chain, a, gap_estimate, T, lag, alpha
+                    )
+                    for chain, a in zip(chains, chain_assortativities)
+                ]
+
+                for future in as_completed(futures):
+                    if future.result():
+                        # auto-correlation detected
+                        failed_chains += 1
+                        if failed_chains > u:
+                            executor.shutdown(wait=False, cancel_futures=True)
         else:
             for a, chain in zip(chain_assortativities, chains):
                 if _process_chain(chain, a, gap_estimate, T, lag, alpha):
