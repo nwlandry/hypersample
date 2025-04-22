@@ -17,47 +17,41 @@ __all__ = [
 
 
 def sample(
-    H,
-    nsamples=1,
-    burnin_steps=None,
-    gap=None,
-    heuristic=True,
-    return_assortativity=False,
-):
-    """Main function to sample random hypergraphs.
-
-    The function takes the following steps:
-    1. Attempt to estimate the sampling gap using heuristics.
-    2. Estimate the sampling gap using `gap_algo`. This is usually `get_sampling_gap`.
-    3. Burn-in the hypergraph if this has not been done already.
-    4. Sample the hypergraph `n` times.
-    5. Return the list of sampled hypergraphs.
+    H: xgi.Hypergraph,
+    nsamples: int = 1,
+    burnin_steps: int | None = None,
+    gap: int | None = None,
+    heuristic: bool = True,
+    track_assortativity: bool = False,
+) -> tuple[list[xgi.Hypergraph], list[float] | None]:
+    """Common implementation for sampling with or without assortativity tracking.
 
     Parameters
     ----------
-    H: xgi.Hypergraph
-        Hypergraph to sample from.
-    n : int, optional
-        Number of samples to generate.
-    gap : int
+    H : xgi.Hypergraph
+        Input hypergraph to sample from. This hypergraph WILL be modified.
+    nsamples : int, default=1
+        Number of hypergraph samples to generate.
+    burnin_steps : int | None, default=None
+        Number of edge shuffles to perform during burn-in phase.
+        If None, will be determined automatically.
+    gap : int | None, default=None
         Number of edge shuffles to perform between each sample.
-    gap_algo: callable, optional
-        Function to use to estimate the sampling gap.
-        Use a lambda over `get_sampling_gap` to pass arguments.
-        Example: `lambda E: get_sampling_gap(E, burn_in=1000, T=500, C=10, u=1, lag=1, alpha=0.05)`
+        If None, will be determined automatically for nsamples > 1.
+    heuristic : bool, optional
+        If True, uses a simple heuristic for the burn-in and sampling gap.
+    track_assortativity : bool, default=False
+        Whether to track and return assortativity values.
 
     Returns
     -------
-    list
-        List of sampled hypergraphs.
+    tuple[list[xgi.Hypergraph], list[float] | None]
+        A tuple containing the hypergraph samples and optionally assortativity values.
 
     Raises
     ------
     ValueError
-        If the sampling gap provided is negative.
-
-    RuntimeError
-        If `gap_algo` fails to estimate the sampling gap (i.e. returns 0 or less).
+        If sampling gap provided is negative or nsamples is less than 1.
     """
 
     if nsamples < 1:
@@ -68,14 +62,14 @@ def sample(
     elif gap < 0:
         raise ValueError("Sampling gap must be non-negative.")
 
-    if return_assortativity:
+    if track_assortativity:
         a = Assortativity(H)
         a_list = burn_in(
             H,
             a=a,
             burnin_steps=burnin_steps,
             heuristic=heuristic,
-            return_assortativity=True,
+            track_assortativity=True,
         )[1]
     else:
         burn_in(H, a=a, burnin_steps=burnin_steps, heuristic=heuristic)
@@ -86,7 +80,7 @@ def sample(
         H_list = [H]
         for _n in range(nsamples - 1):
             for _g in range(gap):
-                if return_assortativity:
+                if track_assortativity:
                     _shuffle(H, a)
                     a_list.append(a.get())
                 else:
@@ -95,10 +89,13 @@ def sample(
 
             H_list.append(H.copy())
 
-    if return_assortativity:
+    if track_assortativity:
         return H_list, a_list
     else:
         return H_list
+
+
+# ----- Sampling gap estimation -----
 
 
 def sampling_gap(
@@ -195,13 +192,16 @@ def sampling_gap(
     return gap_estimate
 
 
+# ----- Burn-in functions -----
+
+
 def burn_in(
     H,
     a=None,
     burnin_steps=None,
     max_iter=1000,
     heuristic=False,
-    return_assortativity=False,
+    track_assortativity=False,
     p=0.05,
 ):
     """Burn-in a hypergraph.
@@ -233,20 +233,20 @@ def burn_in(
     if heuristic:
         burnin_steps = 10 * H.num_edges
 
-    if a is not None and return_assortativity:
+    if a is not None and track_assortativity:
         a = Assortativity(H)
         a_list = [a.get()]
 
     if burnin_steps is not None and burnin_steps >= 0:
         for _ in range(burnin_steps):
-            if return_assortativity:
+            if track_assortativity:
                 _shuffle(H, a)
                 a_list.append(a.get())
             else:
                 e_id1, e_id2 = random.sample(list(H.edges), 2)
                 H.random_edge_shuffle(e_id1, e_id2)
 
-        if return_assortativity:
+        if track_assortativity:
             return burnin_steps, a_list
         else:
             return burnin_steps
@@ -257,7 +257,7 @@ def burn_in(
     print("Sampling gap is unknown. Using heuristic.")
     gap = 1000
 
-    if return_assortativity:
+    if track_assortativity:
         a_list = [a.get()]
 
     burnin_steps = 0
@@ -268,12 +268,12 @@ def burn_in(
             test_rho[i] = a.get()
             burnin_steps += 1
 
-        if return_assortativity:
+        if track_assortativity:
             a_list.extend(test_rho.tolist())
 
         result = DFGLS(test_rho, trend="c", lags=0)
         if result.pvalue < p:  # Reject non-stationarity
-            if return_assortativity:
+            if track_assortativity:
                 return burnin_steps, a_list
             else:
                 return burnin_steps
@@ -305,7 +305,12 @@ def _shuffle(H: xgi.Hypergraph, a: Assortativity) -> None:
 
 
 def _process_chain(
-    H: xgi.Hypergraph, a: Assortativity, gap_estimate: int, T: int, lag: int, alpha: float
+    H: xgi.Hypergraph,
+    a: Assortativity,
+    gap_estimate: int,
+    T: int,
+    lag: int,
+    alpha: float,
 ) -> bool:
     """Process a single Markov chain for sampling gap estimation.
 
