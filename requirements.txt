@@ -3,3 +3,4 @@ numpy
 scipy
 xgi > 0.8
 joblib
+cmasher

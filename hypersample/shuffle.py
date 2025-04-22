@@ -3,6 +3,7 @@ from concurrent.futures import ProcessPoolExecutor
 from warnings import warn
 
 import numpy as np
+import xgi
 from arch.unitroot import DFGLS
 
 from . import utilities
@@ -15,7 +16,14 @@ __all__ = [
 ]
 
 
-def sample(H, nsamples=1, burnin_steps=None, gap=None, heuristic=True, return_assortativity=False):
+def sample(
+    H,
+    nsamples=1,
+    burnin_steps=None,
+    gap=None,
+    heuristic=True,
+    return_assortativity=False,
+):
     """Main function to sample random hypergraphs.
 
     The function takes the following steps:
@@ -56,16 +64,22 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None, heuristic=True, return_as
         raise ValueError("Number of samples must be positive.")
 
     if gap is None and nsamples > 1:
-            gap = sampling_gap(H, heuristic=heuristic)
+        gap = sampling_gap(H, heuristic=heuristic)
     elif gap < 0:
         raise ValueError("Sampling gap must be non-negative.")
-    
+
     if return_assortativity:
         a = Assortativity(H)
-        a_list = burn_in(H, a=a, burnin_steps=burnin_steps, heuristic=heuristic, return_assortativity=True)[1]
+        a_list = burn_in(
+            H,
+            a=a,
+            burnin_steps=burnin_steps,
+            heuristic=heuristic,
+            return_assortativity=True,
+        )[1]
     else:
         burn_in(H, a=a, burnin_steps=burnin_steps, heuristic=heuristic)
-    
+
     if nsamples == 1:
         return H
     else:
@@ -88,91 +102,97 @@ def sample(H, nsamples=1, burnin_steps=None, gap=None, heuristic=True, return_as
 
 
 def sampling_gap(
-    H,
-    a=None,
-    T=500,
-    C=10,
-    u=1,
-    lag=1,
-    alpha=0.05,
-    delta=1,
-    parallel=True,
-    heuristic=False,
-    burnin_steps=None,
+    H: xgi.Hypergraph,
+    a: Assortativity | None = None,
+    T: int = 500,
+    C: int = 10,
+    u: int = 1,
+    lag: int = 1,
+    alpha: float = 0.05,
+    delta: int = 1,
+    parallel: bool = True,
+    heuristic: bool = False,
+    burnin_steps: int | None = None,
 ) -> int:
-    """Estimate the sampling gap for a given network.
+    """Estimate the sampling gap for a given hypergraph.
 
-    Guesses the sampling gap in increments of the number of edges.
-    Executes multiple independent chains and tests for auto-correlation.
-    If less than `u` chains are found to have auto-correlation,
-    we consider the sampling gap to be sufficiently large.
+    Determines the minimum number of edge shuffles needed between samples to ensure
+    statistical independence. Uses multiple independent Markov chains and tests for
+    auto-correlation to find an appropriate gap.
 
     Parameters
     ----------
     H : xgi.Hypergraph
-    T : int, optional
-        Length of each independent chain. By default, 500.
-    C : int, optional
-        Number of chains to run. By default, 10
-    u : int, optional
+        The hypergraph for which to estimate the sampling gap. This hypergraph WILL be modified.
+    a : Assortativity | None, default=None
+        Precomputed assortativity object. If None, one will be created.
+    T : int, default=500
+        Length of each independent chain.
+    C : int, default=10
+        Number of chains to run.
+    u : int, default=1
         Maximum number of chains that can fail the auto-correlation test.
-    lag : int, optional
+    lag : int, default=1
         Lag for the auto-correlation test.
-    alpha : float, optional
+    alpha : float, default=0.05
         Significance level for the auto-correlation test.
-    delta : int, optional
+    delta : int, default=1
         Increment for the sampling gap, in multiples of the number of edges.
-        Default is 1.
-    parallel : bool, optional
+    parallel : bool, default=True
         Whether to run chains in parallel using ProcessPoolExecutor.
+    heuristic : bool, default=False
+        If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
+    burnin_steps : int | None, default=None
+        Number of edge shuffles to perform during burn-in. If None, uses default.
 
     Returns
     -------
     int
-        Estimated sampling gap.
+        Estimated sampling gap (number of edge shuffles required between samples).
     """
     num_edges = H.num_edges
 
     if heuristic:
         return 2 * num_edges
 
-    if a is None:
-        a = Assortativity(H)
+    # Prepare assortativity object
+    assortativity = a if a is not None else Assortativity(H)
 
-    # TODO: refine this guess
-    eta = num_edges
-    d_eta = C
-    delta_eta = int(delta * num_edges)
+    # Initial gap estimate
+    gap_estimate = num_edges
+    failed_chains = C
+    gap_increment = int(delta * num_edges)
 
-    # burn-in period
+    # Perform burn-in
     if burnin_steps is None:
         burnin_steps = 10 * num_edges
     burn_in(H, burnin_steps=burnin_steps)
 
+    # Create independent chains for testing
     chains = [H.copy() for _ in range(C)]
-    alist = [a.copy() for _ in range(C)]
+    chain_assortativities = [assortativity.copy() for _ in range(C)]
 
-    while d_eta > u:
-        eta += delta_eta
-        d_eta = 0
+    while failed_chains > u:
+        gap_estimate += gap_increment
+        failed_chains = 0
         if parallel:
             with ProcessPoolExecutor(C) as executor:
                 results = executor.map(
                     _process_chain,
                     chains,
-                    alist,
-                    [eta] * C,
+                    chain_assortativities,
+                    [gap_estimate] * C,
                     [T] * C,
                     [lag] * C,
                     [alpha] * C,
                 )
-                d_eta = sum(results)
+                failed_chains = sum(results)
         else:
-            for a, chain in zip(alist, chains):
-                if _process_chain(chain, a, eta, T, lag, alpha):
-                    d_eta += 1
+            for a, chain in zip(chain_assortativities, chains):
+                if _process_chain(chain, a, gap_estimate, T, lag, alpha):
+                    failed_chains += 1
 
-    return eta
+    return gap_estimate
 
 
 def burn_in(
@@ -262,27 +282,43 @@ def burn_in(
     warn("Burn-in did not converge. Consider increasing guess_gap or max_iter.")
 
 
-def _shuffle(H, a):
+# ----- Helper functions -----
+
+
+def _shuffle(H: xgi.Hypergraph, a: Assortativity) -> None:
+    """Perform a single edge shuffle and update assortativity.
+
+    Parameters
+    ----------
+    H : xgi.Hypergraph
+        Hypergraph to shuffle. This hypergraph WILL be modified.
+    a : Assortativity
+        Assortativity object to update after shuffling.
+    """
     e_id1, e_id2 = random.sample(list(H.edges), 2)
     e1 = list(H._edge[e_id1])
     e2 = list(H._edge[e_id2])
     H.random_edge_shuffle(e_id1, e_id2)
-    e1new = list(H._edge[e_id1])
-    e2new = list(H._edge[e_id2])
-    a.update(e1new, e2new, e1, e2)
+    e1_new = list(H._edge[e_id1])
+    e2_new = list(H._edge[e_id2])
+    a.update(e1_new, e2_new, e1, e2)
 
 
-def _process_chain(H, a, eta, T, lag, alpha):
-    """Process a single chain for `get_sampling_gap`.
+def _process_chain(
+    H: xgi.Hypergraph, a: Assortativity, gap_estimate: int, T: int, lag: int, alpha: float
+) -> bool:
+    """Process a single Markov chain for sampling gap estimation.
 
     Parameters
     ----------
-    chain : EdgeShuffler
-        EdgeShuffler instance.
-    eta : int
+    H : xgi.Hypergraph
+        Hypergraph to use for this chain. This hypergraph WILL be modified.
+    a : Assortativity
+        Assortativity object for this chain.
+    gap_estimate : int
         Current guess for the sampling gap.
     T : int
-        Length of each independent chain.
+        Length of the Markov chain.
     lag : int
         Lag for the auto-correlation test.
     alpha : float
@@ -291,15 +327,17 @@ def _process_chain(H, a, eta, T, lag, alpha):
     Returns
     -------
     bool
-        Whether the chain has auto-correlation.
+        True if auto-correlation is detected, False otherwise.
     """
-    seq = []
+    sequence = []
+
+    # Generate sequence of assortativity values
     # construct sequence S so that
     # for 1 <= i <= T, S[i] = measure(x_(eta * (i - 1) + 1))
     for _t in range(T):
-        for _e in range(eta):
+        for _g in range(gap_estimate):
             _shuffle(H, a)
-        seq.append(a.get())
-    # compute auto-correlation
-    print("Completed!", flush=True)
-    return utilities.auto_correlation_test(seq, lag, alpha)
+        sequence.append(a.get())
+
+    # Test for autocorrelation
+    return utilities.auto_correlation_test(sequence, lag, alpha)
