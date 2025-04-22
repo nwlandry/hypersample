@@ -33,4 +33,4 @@ if f"{data_folder}/burn-in_sequences_{dataset}.txt" not in os.listdir(data_folde
         for _ in range(realizations)
     )
 
-    np.savetxt(f"{data_folder}/burn-in_sequences_{dataset}.csv", bi, delimiter=",")
+    np.savetxt(f"{data_folder}/burn-in_sequences_{dataset}.txt", bi, delimiter=",")
