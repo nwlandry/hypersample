@@ -98,8 +98,8 @@ for d1, p1 in dist_params.items():
         for i, j, k, e, f in results:
             e_array[i, j, k] = e
             f_array[i, j, k] = f
-        edit_distance[f"{d1},{d2}"] = e_array.tolist()
-        fixes[f"{d1},{d2}"] = f_array.tolist()
+        edit_distance[f"({d1},{d2})"] = e_array.tolist()
+        fixes[f"({d1},{d2})"] = f_array.tolist()
 
 data = {}
 data["n"] = N
