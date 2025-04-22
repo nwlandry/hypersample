@@ -7,6 +7,7 @@ from joblib import Parallel, delayed
 
 from hypersample import *
 
+timeout = 99999
 data_folder = "data"
 
 realizations = 1000
@@ -24,9 +25,7 @@ if f"{data_folder}/burn-in_sequences_{dataset}.txt" not in os.listdir(data_folde
     s = H.edges.size.asnumpy()
     H = bipartite_havel_hakimi(k, s)
 
-    bi = np.zeros(realizations)
-
-    bi = Parallel(n_jobs=num_threads)(
+    bi = Parallel(n_jobs=num_threads, timeout=timeout)(
         delayed(burn_in)(
             H.copy(),
         )

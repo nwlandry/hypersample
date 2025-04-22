@@ -7,6 +7,7 @@ from joblib import Parallel, delayed
 
 from hypersample import *
 
+timeout = 99999
 data_folder = "data"
 
 realizations = 1000
@@ -20,9 +21,8 @@ elif platform == "darwin" or platform == "win32":
 
 if f"{data_folder}/burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_folder):
     H = xgi.load_xgi_data(dataset)
-    bi = np.zeros(realizations)
 
-    bi = Parallel(n_jobs=num_threads)(
+    bi = Parallel(n_jobs=num_threads, timeout=timeout)(
         delayed(burn_in)(
             H.copy(),
         )

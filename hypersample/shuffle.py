@@ -106,8 +106,8 @@ def sampling_gap(
     u: int = 1,
     lag: int = 1,
     alpha: float = 0.05,
-    delta: int = 1,
-    parallel: bool = True,
+    delta: int = 0.1,
+    parallel: bool = False,
     heuristic: bool = False,
     burnin_steps: int | None = None,
 ) -> int:
