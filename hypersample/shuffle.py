@@ -252,7 +252,7 @@ def burn_in(
             a_list.extend(test_rho.tolist())
 
         result = DFGLS(test_rho, trend="c", lags=0)
-        if result.pvalue < 0.05:  # Reject non-stationarity
+        if result.pvalue < p:  # Reject non-stationarity
             if return_assortativity:
                 return burnin_steps, a_list
             else:
