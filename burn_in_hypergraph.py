@@ -18,14 +18,15 @@ if platform == "linux" or platform == "linux2":
 elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
-H = xgi.load_xgi_data(dataset)
-bi = np.zeros(realizations)
+if f"{data_folder}/burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_folder):
+    H = xgi.load_xgi_data(dataset)
+    bi = np.zeros(realizations)
 
-bi = Parallel(n_jobs=num_threads)(
-    delayed(burn_in)(
-        H.copy(),
+    bi = Parallel(n_jobs=num_threads)(
+        delayed(burn_in)(
+            H.copy(),
+        )
+        for _ in range(realizations)
     )
-    for _ in range(realizations)
-)
 
-np.savetxt(f"{data_folder}/burn-in_hypergraph_{dataset}.csv", bi, delimiter=",")
+    np.savetxt(f"{data_folder}/burn-in_hypergraph_{dataset}.txt", bi, delimiter=",")
