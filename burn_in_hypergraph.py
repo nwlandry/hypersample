@@ -8,7 +8,7 @@ from joblib import Parallel, delayed
 from hypersample import *
 
 timeout = 99999
-data_folder = "data"
+data_folder = "data/burn-in-hypergraph"
 
 realizations = 1000
 
@@ -19,6 +19,7 @@ if platform == "linux" or platform == "linux2":
 elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
+os.makedirs(data_folder, exist_ok=True)
 if f"{data_folder}/burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_folder):
     H = xgi.load_xgi_data(dataset)
 
@@ -29,4 +30,4 @@ if f"{data_folder}/burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_fold
         for _ in range(realizations)
     )
 
-    np.savetxt(f"{data_folder}/burn-in_hypergraph_{dataset}.txt", bi, delimiter=",")
+    np.savetxt(f"{data_folder}/burn-in_hypergraph_{dataset}.txt", bi, fmt="%d")
