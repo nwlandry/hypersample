@@ -1,24 +1,5 @@
 import numpy as np
 
-from .utilities import gale_ryser
-
-
-def gale_ryser_edit_distance(d, k):
-    if gale_ryser(d, k):
-        return 0
-    else:
-        k_fixed, _ = fix_gr(d, k)
-        return int(l1_distance(k, k_fixed))
-
-
-def partition(k1):
-    p = np.zeros(k1.max() + 1, dtype=int)
-    for i, val in enumerate(k1):
-        p[val] += 1
-
-    return p
-
-
 def conjugate_partition(p):
     """
     cribbed from a google AI summary
@@ -34,7 +15,9 @@ def conjugate_partition(p):
 
 
 def l1_distance(k1, k2):
-
+    """
+    utility for computing the number of stubs relocated between two edge-size sequences k1 and k2. Not guaranteed to agree with the number of edits required in the space of conjugate partitions, but correlated. 
+    """
     if len(k1) < len(k2):
         padded = np.zeros_like(k2)
         padded[: len(k1)] = k1
@@ -48,20 +31,10 @@ def l1_distance(k1, k2):
     return np.abs(k1 - k2).sum() / 2
 
 
-def check_violation(d, k_):
-    d_sum = np.cumsum(d)
-    k_sum = np.cumsum(k_)
-
-    if len(d) <= len(k_):
-        k_sum = k_sum[: len(d_sum)]
-    else:
-        d_sum = d_sum[: len(k_sum)]
-
-    return np.any(d_sum > k_sum[: len(d_sum)])
-
-
-def find_violation(d, k_):
-
+def find_violation(d, k_, pick = "min"):
+    """
+    find the index (in the conjugate partition k_)  corresponding to the first violation of the GR criterion between a degree sequence d and a conjugate partition k_.
+    """
     d_sum = np.cumsum(d)
     k_sum = np.cumsum(k_)
 
@@ -73,10 +46,54 @@ def find_violation(d, k_):
     violations = np.argwhere(d_sum > k_sum[: len(d_sum)])
     if np.size(violations) == 0:
         return False, -1
-    return True, violations.min()
+    
+    if pick == "min":
+        violation_loc = violations.min()
+    elif pick == "max":
+        violation_loc = violations.max()
+    
+    return True, violation_loc
 
+def count_violations(d, k_):
+    d_sum = np.cumsum(d)
+    k_sum = np.cumsum(k_)
+
+    if len(d) <= len(k_):
+        k_sum = k_sum[: len(d_sum)]
+    else:
+        d_sum = d_sum[: len(k_sum)]
+
+    violations_ix = np.argwhere(d_sum > k_sum[: len(d_sum)])
+    violation_size = ((d_sum - k_sum[: len(d_sum)])[violations_ix]).sum()
+    violation_count = len(violations_ix)
+    return violation_size, violation_count 
+
+def unrealizability_score(d, k):
+    """
+    compute the unrealizability of the pair d and k as measured by the total number of violations of the GR criterion. Described in eq:unrealizability in main text. 
+    """
+    d_sum = np.cumsum(d)
+    k_ = conjugate_partition(k)
+    k_sum = np.cumsum(k_)
+
+    if len(d) <= len(k_):
+        k_sum = k_sum[: len(d_sum)]
+    else:
+        d_sum = d_sum[: len(k_sum)]
+
+    violations_ix = np.argwhere(d_sum > k_sum[: len(d_sum)])
+    violation_size = ((d_sum - k_sum[: len(d_sum)])[violations_ix]).sum()
+    return violation_size
 
 def edit(k_, violation_loc):
+    """
+    edit the conjugate partition k_ to eliminate a violation of the GR criterion at index violation_loc. 
+    k_ is assumed sorted in decreasing order. 
+    
+    The edit is performed by decrementing the final index of k_ (removing if decrementing reduces to 0) and incrementing the index at violation_loc.
+    
+    The resulting k_ is guaranteed to be closer in 
+    """
     k_[violation_loc] += 1
     k_[-1] -= 1
     if k_[-1] == 0:
@@ -86,17 +103,25 @@ def edit(k_, violation_loc):
     return k_
 
 
-def fix_gr(d, k):
+def fix_gr(d, k, print_progress = False, **kwargs):
+    """
+    Given a degree sequence d and edge-size sequence k, compute a "fixed" version of k that satisfies the GR criterion jointly with d. 
+    
+    CONJECTURE: the num_edits returned by this function is optimal, in the sense that there is no operation that makes fewer modifications to the conjugate partition and also returns a modified k that satisfies the GR criterion jointly with d.
+    """
 
     k_ = conjugate_partition(k)
 
     num_edits = 0
-    is_violation, violation_loc = find_violation(d, k_)
+    is_violation, violation_loc = find_violation(d, k_, **kwargs)
 
     if is_violation:
         k_edited_conjugate = k_.copy()
         while is_violation:
-            is_violation, violation_loc = find_violation(d, k_edited_conjugate)
+            if print_progress:
+                violation_size, violation_count = count_violations(d, k_edited_conjugate)
+                print(f"Current unrealizability = {violation_size} with {violation_count} distinct index violations")
+            is_violation, violation_loc = find_violation(d, k_edited_conjugate, **kwargs)
             num_edits += 1
             k_edited_conjugate = edit(k_edited_conjugate, violation_loc)
 
