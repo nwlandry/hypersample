@@ -57,8 +57,9 @@ def sample(
     if nsamples < 1:
         raise ValueError("Number of samples must be positive.")
 
-    if gap is None and nsamples > 1:
-        gap = sampling_gap(H, heuristic=heuristic)
+    if gap is None:
+        if nsamples > 1:
+            gap = sampling_gap(H, heuristic=heuristic)
     elif gap < 0:
         raise ValueError("Sampling gap must be non-negative.")
 
@@ -72,7 +73,7 @@ def sample(
             track_assortativity=True,
         )[1]
     else:
-        burn_in(H, a=a, burnin_steps=burnin_steps, heuristic=heuristic)
+        burn_in(H, burnin_steps=burnin_steps, heuristic=heuristic)
 
     if nsamples == 1:
         return H
