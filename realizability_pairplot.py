@@ -40,12 +40,12 @@ def dist(n, x, kind):
         case "power-law":
             return power_law(n, 2, N, x)
         case "negative-binomial":
-            support = np.arange(2, N)
+            support = np.arange(2, N + 1)
             probs = nbinom.pmf(support, 5, x)
             probs /= probs.sum()
             return np.random.choice(support, size=n, p=probs)
         case "binomial":
-            support = np.arange(1, N)
+            support = np.arange(2, N + 1)
             probs = binom.pmf(support, N, x)
             probs /= probs.sum()
             return np.random.choice(support, size=n, p=probs)
@@ -54,22 +54,25 @@ def dist(n, x, kind):
 def mean_dist(x, kind):
     match kind:
         case "power-law":
-            return mean_power_law(1, N - 1, x)
+            return mean_power_law(2, N, x)
         case "negative-binomial":
-            support = np.arange(1, N)
+            support = np.arange(2, N + 1)
             probs = nbinom.pmf(support, 5, x)
             probs /= probs.sum()
             return probs.dot(support)
         case "binomial":
-            support = np.arange(2, N)
+            support = np.arange(2, N + 1)
             probs = binom.pmf(support, N, x)
             probs /= probs.sum()
             return probs.dot(support)
 
 
 # this is the free parameter
-dist_params = {"negative-binomial": [0.01, 1], "power-law": [-6, 0], "binomial": [0, 1]}
-
+dist_params = {
+    "negative-binomial": [0.1, 0.9],
+    "power-law": [-6, 0],
+    "binomial": [0.1, 0.9],
+}
 
 edit_distance = {}
 fixes = {}
@@ -95,16 +98,16 @@ for d1, p1 in dist_params.items():
         for i, j, k, e, f in results:
             e_array[i, j, k] = e
             f_array[i, j, k] = f
-        edit_distance[(d1, d2)] = e.tolist()
-        fixes[(d1, d2)] = f.tolist()
+        edit_distance[f"({d1},{d2})"] = e_array.tolist()
+        fixes[f"({d1},{d2})"] = f_array.tolist()
 
 data = {}
 data["n"] = N
 data["n-var1"] = n_var1
 data["n-var2"] = n_var2
 data["parameters"] = dist_params
-data["edit-distance"] = edit_distance.tolist()
-data["fixes"] = fixes.tolist()
+data["edit-distance"] = edit_distance
+data["fixes"] = fixes
 datastring = json.dumps(data, indent=2)
 
 with open("data/realizability.json", "w") as file:
