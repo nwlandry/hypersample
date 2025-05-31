@@ -13,7 +13,7 @@ def hypergraph_configuration_model(k, s=None, nsamples=1, burnin_steps=None, gap
     elif (
         isinstance(k, (list, dict, np.ndarray))
         and s is not None
-        and isinstance(s, (list, dict, np.array))
+        and isinstance(s, (list, dict, np.ndarray))
     ):
         H = bipartite_havel_hakimi(k, s)
         argtype = "sequences"
