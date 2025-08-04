@@ -19,16 +19,20 @@ if platform == "linux" or platform == "linux2":
 elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
-os.makedirs(data_folder, exist_ok=True)
-if f"{data_folder}/burn-in_sequences_{dataset}.txt" not in os.listdir(data_folder):
+
+def mem_safe_burn_in(dataset):
     H = xgi.load_xgi_data(dataset)
     k = H.nodes.degree.asnumpy()
     s = H.edges.size.asnumpy()
     H = bipartite_havel_hakimi(k, s)
+    return burn_in(H)
 
+
+os.makedirs(data_folder, exist_ok=True)
+if f"{data_folder}/burn-in_sequences_{dataset}.txt" not in os.listdir(data_folder):
     bi = Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(burn_in)(
-            H.copy(),
+        delayed(mem_safe_burn_in)(
+            dataset,
         )
         for _ in range(realizations)
     )
