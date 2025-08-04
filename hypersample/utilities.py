@@ -508,10 +508,8 @@ def compare_vector_to_distribution(val, dist, x):
     vals, counts = np.unique(val, return_counts=True)
     p_data = dict(zip(vals, counts / counts.sum()))
 
-    diff = 0
+    kl_div = 0
     for v in x:
-        if v not in p_data:
-            diff += p[v]
-        else:
-            diff += abs(p[v] - p_data[v])
-    return diff
+        if v in p_data and p[v] != 0:
+            kl_div += p_data[v] * np.log(p_data[v] / p[v])
+    return kl_div
