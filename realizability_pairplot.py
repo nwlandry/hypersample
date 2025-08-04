@@ -1,6 +1,6 @@
 import json
 import os
-from sys import platform
+from sys import argv, platform
 
 import numpy as np
 from joblib import Parallel, delayed
@@ -9,11 +9,13 @@ from scipy.stats import binom, nbinom, poisson, rv_discrete
 from hypersample import *
 
 ## make these args
+
+fix_type = argv[1]
+
 N = 1000
 n_var1 = 61
 n_var2 = 61
-realizations = 10
-fix_type = "uniform"
+realizations = 100
 
 if platform == "linux" or platform == "linux2":
     num_processes = len(os.sched_getaffinity(0))
@@ -27,7 +29,7 @@ def get_realizability(i, j, k, d1, v1, d2, v2, N, fix_type):
     s = sample(M, v2, d2)
 
     dsum = d.sum()
-    ssum = d.sum()
+    ssum = s.sum()
     f = abs(dsum - ssum) / max(dsum, ssum)
     d, s = match_degree_sums(d, s, fix_type=fix_type)
     dd = compare_vector_to_distribution(d, dist(v1, d1), np.arange(2, N - 1))

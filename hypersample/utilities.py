@@ -18,6 +18,7 @@ __all__ = [
     "mean_power_law",
     "to_imshow_orientation",
     "compare_vector_to_distribution",
+    "kl_divergence",
 ]
 
 
@@ -513,6 +514,6 @@ def compare_vector_to_distribution(val, dist, x):
 def kl_divergence(p, q):
     kl_div = 0
     for v in q:
-        if v in p and q[v] != 0:
+        if v in p and q[v] != 0 and p[v] != 0:
             kl_div += p[v] * np.log(p[v] / q[v])
     return kl_div
