@@ -29,7 +29,7 @@ def get_realizability(i, j, k, d1, v1, d2, v2, N, fix_type):
     dsum = d.sum()
     ssum = d.sum()
     f = abs(dsum - ssum) / max(dsum, ssum)
-    d, s = fix_degrees(d, s, fix_type=fix_type)
+    d, s = match_degree_sums(d, s, fix_type=fix_type)
     dd = compare_vector_to_distribution(d, dist(v1, d1), np.arange(2, N - 1))
     sd = compare_vector_to_distribution(s, dist(v1, d1), np.arange(2, N - 1))
 
@@ -109,7 +109,7 @@ dist_params = {
     "negative-binomial": [0.05, 0.95],
     "power-law": [-6, 0],
     "binomial": [0.05, 0.95],
-    "poisson": [0.05, 0.95],
+    "poisson": [1, 61],
 }
 
 realizable = {}
@@ -128,7 +128,7 @@ for d1, p1 in dist_params.items():
         for i, v1 in enumerate(var1):
             for j, v2 in enumerate(var2):
                 for k in range(realizations):
-                    arglist.append((i, j, k, d1, v1, d2, v2, N))
+                    arglist.append((i, j, k, d1, v1, d2, v2, N, fix_type))
 
         results = Parallel(n_jobs=num_processes)(
             delayed(get_realizability)(*arg) for arg in arglist
@@ -159,5 +159,5 @@ data["degree-distances"] = degree_distances
 data["size-distances"] = size_distances
 datastring = json.dumps(data, indent=2)
 
-with open("data/realizability.json", "w") as file:
+with open(f"data/realizability_with_{fix_type}_fixes.json", "w") as file:
     file.write(datastring)

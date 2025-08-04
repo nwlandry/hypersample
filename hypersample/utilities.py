@@ -11,9 +11,8 @@ __all__ = [
     "Assortativity",
     "auto_correlate",
     "auto_correlation_test",
-    "gale_ryser",
     "to_array",
-    "fix_degrees",
+    "match_degree_sums",
     "assortativity",
     "power_law",
     "mean_power_law",
@@ -364,7 +363,7 @@ def to_array(
         return a
 
 
-def fix_degrees(
+def match_degree_sums(
     d: np.ndarray, s: np.ndarray, fix_type: str = "uniform"
 ) -> tuple[np.ndarray, np.ndarray]:
     """Adjust degree sequences to satisfy sum constraints for hypergraph construction.
@@ -508,8 +507,12 @@ def compare_vector_to_distribution(val, dist, x):
     vals, counts = np.unique(val, return_counts=True)
     p_data = dict(zip(vals, counts / counts.sum()))
 
+    return kl_divergence(p_data, p)
+
+
+def kl_divergence(p, q):
     kl_div = 0
-    for v in x:
-        if v in p_data and p[v] != 0:
-            kl_div += p_data[v] * np.log(p_data[v] / p[v])
+    for v in q:
+        if v in p and q[v] != 0:
+            kl_div += p[v] * np.log(p[v] / q[v])
     return kl_div

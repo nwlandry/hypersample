@@ -29,7 +29,7 @@ for i, a in enumerate(alpha):
             k2sum = s.sum()
             fixes[i, j, k] = abs(k1sum - k2sum) / max(k1sum, k2sum)
 
-            d, s = fix_degrees(d, s)
+            d, s = match_degree_sums(d, s)
             realizable[i, j, k] = gale_ryser(d, s)
         print(i, j)
 

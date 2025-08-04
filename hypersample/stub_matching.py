@@ -5,7 +5,8 @@ from itertools import chain
 import numpy as np
 import xgi
 
-from .utilities import gale_ryser, to_array
+from .utilities import to_array
+from .realizability import gale_ryser
 
 chaini = chain.from_iterable
 
