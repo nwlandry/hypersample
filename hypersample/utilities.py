@@ -64,10 +64,10 @@ class Assortativity:
                 if ids[0] != ids[1]
                 for n in ids
             ]
-            self._mean_degree = k1 = np.mean(edge_degrees)
+            self._mean_degree = d = np.mean(edge_degrees)
 
             k1k2 = [
-                (k[n1] - k1) * (k[n2] - k1)
+                (k[n1] - d) * (k[n2] - d)
                 for e in H.edges
                 for n1, n2 in combinations(edges[e], 2)
                 if n1 != n2
@@ -109,20 +109,20 @@ class Assortativity:
         e2 : list[int]
             Second edge before shuffling.
         """
-        k1 = self._mean_degree
+        d = self._mean_degree
         k = self._degree
 
         k1k2_e1 = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e1, 2)]
         ).item()
         k1k2_e2 = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e2, 2)]
         ).item()
         k1k2_e1new = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1new, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e1new, 2)]
         ).item()
         k1k2_e2new = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2new, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e2new, 2)]
         ).item()
 
         self._numerator += (
@@ -266,7 +266,7 @@ def assortativity(edges: xgi.Hypergraph | dict) -> float:
                 list(chaini([i] * d for i, d in edges[e].items())), 2
             )
             if n1 != n2 and len(edges[e]) > 1
-            # permutations is so that k1 and k2 have the same variance
+            # permutations is so that d and s have the same variance
         ]
     else:
         k1k2 = [
@@ -274,7 +274,7 @@ def assortativity(edges: xgi.Hypergraph | dict) -> float:
             for e in edges
             for n1, n2 in permutations(edges[e], 2)
             if n1 != n2 and len(edges[e]) > 1
-            # permutations is so that k1 and k2 have the same variance
+            # permutations is so that d and s have the same variance
         ]
 
     # Return 0 if no valid pairs were found

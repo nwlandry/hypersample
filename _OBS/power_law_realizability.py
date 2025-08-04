@@ -23,14 +23,14 @@ for i, a in enumerate(alpha):
             smean = mean_power_law(2, N - 1, b)
             M = round(dsum / smean)
             # print(M * smean, N * dmean)
-            k1 = power_law(N, 2, N - 1, a)
-            k2 = power_law(M, 2, N - 1, b)
-            k1sum = k1.sum()
-            k2sum = k2.sum()
+            d = power_law(N, 2, N - 1, a)
+            s = power_law(M, 2, N - 1, b)
+            k1sum = d.sum()
+            k2sum = s.sum()
             fixes[i, j, k] = abs(k1sum - k2sum) / max(k1sum, k2sum)
 
-            k1, k2 = fix_degrees(k1, k2)
-            realizable[i, j, k] = gale_ryser(k1, k2)
+            d, s = fix_degrees(d, s)
+            realizable[i, j, k] = gale_ryser(d, s)
         print(i, j)
 
 data = {}

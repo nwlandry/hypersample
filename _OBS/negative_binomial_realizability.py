@@ -26,14 +26,14 @@ for i, v1 in enumerate(var1):
             n2 = mean**2 / (v2 - mean)
             p1 = mean / v1
             p2 = mean / v2
-            k1 = nbinom.rvs(n1, p1, size=N)
-            k2 = nbinom.rvs(n2, p2, size=N)
-            k1sum = k1.sum()
-            k2sum = k2.sum()
+            d = nbinom.rvs(n1, p1, size=N)
+            s = nbinom.rvs(n2, p2, size=N)
+            k1sum = d.sum()
+            k2sum = s.sum()
             fixes[i, j, k] = abs(k1sum - k2sum) / max(k1sum, k2sum)
 
-            k1, k2 = fix_degrees(k1, k2)
-            realizable[i, j, k] = gale_ryser(k1, k2)
+            d, s = fix_degrees(d, s)
+            realizable[i, j, k] = gale_ryser(d, s)
         print(i, j)
 
 data = {}
