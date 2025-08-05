@@ -502,18 +502,18 @@ def to_imshow_orientation(A: np.ndarray) -> np.ndarray:
     return np.flipud(A.T)
 
 
-def compare_vector_to_distribution(val, dist, x):
+def compare_vector_to_distribution(val, dist, x, epsilon=1e-16):
     p = dict(zip(x, dist.pmf(x)))
 
     vals, counts = np.unique(val, return_counts=True)
     p_data = dict(zip(vals, counts / counts.sum()))
 
-    return kl_divergence(p_data, p)
+    return kl_divergence(p_data, p, epsilon=epsilon)
 
 
-def kl_divergence(p, q):
+def kl_divergence(p, q, epsilon=1e-16):
     kl_div = 0
     for v in q:
         if v in p and q[v] != 0 and p[v] != 0:
-            kl_div += p[v] * np.log(p[v] / q[v])
+            kl_div += p[v] * np.log(p[v] / (q[v] + epsilon))
     return kl_div

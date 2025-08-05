@@ -45,6 +45,7 @@ def sample(n, x, kind):
         case "power-law":
             return power_law(n, 2, N, x)
         case "negative-binomial":
+            x = 10**x
             support = np.arange(2, N + 1)
             probs = nbinom.pmf(support, 5, x)
             probs /= probs.sum()
@@ -66,6 +67,7 @@ def mean_dist(x, kind):
         case "power-law":
             return mean_power_law(2, N, x)
         case "negative-binomial":
+            x = 10**x
             support = np.arange(2, N + 1)
             probs = nbinom.pmf(support, 5, x)
             probs /= probs.sum()
@@ -90,6 +92,7 @@ def dist(x, kind):
             probs /= probs.sum()
             return rv_discrete(values=(support, probs))
         case "negative-binomial":
+            x = 10**x
             support = np.arange(2, N + 1)
             probs = nbinom.pmf(support, 5, x)
             probs /= probs.sum()
@@ -108,9 +111,9 @@ def dist(x, kind):
 
 # this is the free parameter
 dist_params = {
-    "negative-binomial": [0.05, 0.95],
+    "negative-binomial": [-2, -0.004364805402450088],
     "power-law": [-6, 0],
-    "binomial": [0.05, 0.95],
+    "binomial": [0.1, 0.9],
     "poisson": [1, 61],
 }
 
