@@ -26,7 +26,7 @@ def mem_safe_burn_in(dataset):
 
 
 os.makedirs(data_folder, exist_ok=True)
-if f"{data_folder}/burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_folder):
+if f"burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_folder):
     bi = Parallel(n_jobs=num_threads, timeout=timeout)(
         delayed(mem_safe_burn_in)(dataset) for _ in range(realizations)
     )
