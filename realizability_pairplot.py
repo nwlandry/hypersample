@@ -12,10 +12,18 @@ from hypersample import *
 
 fix_type = argv[1]
 
-N = 1000
+N = 10000
 n_var1 = 61
 n_var2 = 61
 realizations = 100
+
+# this is the free parameter
+dist_params = {
+    "negative-binomial": [-2, -0.004364805402450088],
+    "power-law": [-6, 0],
+    "binomial": [0.1, 0.9],
+    "poisson": [1, 61],
+}
 
 if platform == "linux" or platform == "linux2":
     num_processes = len(os.sched_getaffinity(0))
@@ -107,15 +115,6 @@ def dist(x, kind):
             probs = poisson.pmf(support, x)
             probs /= probs.sum()
             return rv_discrete(values=(support, probs))
-
-
-# this is the free parameter
-dist_params = {
-    "negative-binomial": [-2, -0.004364805402450088],
-    "power-law": [-6, 0],
-    "binomial": [0.1, 0.9],
-    "poisson": [1, 61],
-}
 
 realizable = {}
 fixes = {}
