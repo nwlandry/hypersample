@@ -12,7 +12,7 @@ from hypersample import *
 
 fix_type = argv[1]
 
-N = 10000
+N = 1000
 n_var1 = 61
 n_var2 = 61
 realizations = 100
