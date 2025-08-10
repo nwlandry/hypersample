@@ -116,6 +116,7 @@ def dist(x, kind):
             probs /= probs.sum()
             return rv_discrete(values=(support, probs))
 
+
 realizable = {}
 fixes = {}
 degree_distances = {}

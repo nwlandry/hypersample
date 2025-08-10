@@ -13,12 +13,13 @@ def set_fonts(extra_params={}):
         "font.family": "Serif",
         # "font.sans-serif": ["Tahoma", "DejaVu Sans", "Lucida Grande", "Verdana"],
         "mathtext.fontset": "cm",
-        "legend.fontsize": 14,
-        "axes.labelsize": 14,
-        "axes.titlesize": 14,
-        "xtick.labelsize": 14,
-        "ytick.labelsize": 14,
-        "figure.titlesize": 14,
+        "legend.fontsize": 12,
+        "axes.labelsize": 12,
+        "axes.titlesize": 12,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
+        "figure.titlesize": 12,
+        "font.size": 14,
     }
     for key, value in extra_params.items():
         params[key] = value
