@@ -441,12 +441,14 @@ def power_law(
     if alpha == -1:
         # Special case for alpha = -1 to avoid division by zero
         return np.round(
-            np.exp(np.log(minval) + u * (np.log(maxval) - np.log(minval)))
+            np.exp(
+                np.log(minval - 0.5) + u * (np.log(maxval + 0.5) - np.log(minval - 0.5))
+            )
         ).astype(int)
     else:
         # General case
-        a = minval ** (1 + alpha)
-        b = maxval ** (1 + alpha)
+        a = (minval - 0.5) ** (1 + alpha)
+        b = (maxval + 0.5) ** (1 + alpha)
         return np.round((a + u * (b - a)) ** (1 / (1 + alpha))).astype(int)
 
 
