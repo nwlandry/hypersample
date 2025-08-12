@@ -11,13 +11,14 @@ __all__ = [
     "Assortativity",
     "auto_correlate",
     "auto_correlation_test",
-    "gale_ryser",
     "to_array",
-    "fix_degrees",
+    "match_degree_sums",
     "assortativity",
     "power_law",
     "mean_power_law",
     "to_imshow_orientation",
+    "compare_vector_to_distribution",
+    "kl_divergence",
 ]
 
 
@@ -63,10 +64,10 @@ class Assortativity:
                 if ids[0] != ids[1]
                 for n in ids
             ]
-            self._mean_degree = k1 = np.mean(edge_degrees)
+            self._mean_degree = d = np.mean(edge_degrees)
 
             k1k2 = [
-                (k[n1] - k1) * (k[n2] - k1)
+                (k[n1] - d) * (k[n2] - d)
                 for e in H.edges
                 for n1, n2 in combinations(edges[e], 2)
                 if n1 != n2
@@ -108,20 +109,20 @@ class Assortativity:
         e2 : list[int]
             Second edge before shuffling.
         """
-        k1 = self._mean_degree
+        d = self._mean_degree
         k = self._degree
 
         k1k2_e1 = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e1, 2)]
         ).item()
         k1k2_e2 = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e2, 2)]
         ).item()
         k1k2_e1new = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e1new, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e1new, 2)]
         ).item()
         k1k2_e2new = np.sum(
-            [(k[n1] - k1) * (k[n2] - k1) for n1, n2 in combinations(e2new, 2)]
+            [(k[n1] - d) * (k[n2] - d) for n1, n2 in combinations(e2new, 2)]
         ).item()
 
         self._numerator += (
@@ -265,7 +266,7 @@ def assortativity(edges: xgi.Hypergraph | dict) -> float:
                 list(chaini([i] * d for i, d in edges[e].items())), 2
             )
             if n1 != n2 and len(edges[e]) > 1
-            # permutations is so that k1 and k2 have the same variance
+            # permutations is so that d and s have the same variance
         ]
     else:
         k1k2 = [
@@ -273,7 +274,7 @@ def assortativity(edges: xgi.Hypergraph | dict) -> float:
             for e in edges
             for n1, n2 in permutations(edges[e], 2)
             if n1 != n2 and len(edges[e]) > 1
-            # permutations is so that k1 and k2 have the same variance
+            # permutations is so that d and s have the same variance
         ]
 
     # Return 0 if no valid pairs were found
@@ -303,60 +304,20 @@ def degrees(edges: dict) -> dict[int, int]:
     dict[int, int]
         Dictionary mapping node IDs to their degrees
     """
-    k = defaultdict(lambda: 0)
+    d = defaultdict(lambda: 0)
     first_value = list(edges.values())[0]
 
     if isinstance(first_value, Counter):
         # Handle weighted hypergraphs
         for e in edges.values():
-            for i, d in e.items():
-                k[i] += d
+            for i, deg in e.items():
+                d[i] += deg
     else:
         # Handle unweighted hypergraphs
         for e in edges.values():
             for i in e:
-                k[i] += 1
-    return k
-
-
-def gale_ryser(
-    k1: xgi.Hypergraph | np.ndarray | list | dict,
-    k2: np.ndarray | list | dict | None = None,
-) -> bool:
-    """Implement the Gale-Ryser theorem to test if degree sequences are graphical.
-
-    Parameters
-    ----------
-    k1 : xgi.Hypergraph | np.ndarray | list | dict
-        Node degree sequence or a Hypergraph object
-    k2 : np.ndarray | list | dict | None, default=None
-        Edge size sequence (not needed if k1 is a Hypergraph)
-
-    Returns
-    -------
-    bool
-        True if the degree sequences can form a valid hypergraph, False otherwise
-
-    Notes
-    -----
-    The Gale-Ryser theorem provides a necessary and sufficient condition for
-    two sequences to be the degree sequence and edge size sequence of a bipartite graph.
-    """
-    if isinstance(k1, xgi.Hypergraph):
-        k2 = k1.edges.size.asnumpy()
-        k1 = k1.nodes.degree.asnumpy()
-
-    a = to_array(k1, sorted=True)
-    b = to_array(k2)
-
-    # Check Gale-Ryser conditions
-    m = len(a)
-    for k in range(m):
-        left_sum = a[: k + 1].sum()
-        right_sum = (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum()
-        if left_sum > right_sum:
-            return False
-    return True
+                d[i] += 1
+    return d
 
 
 def to_array(
@@ -403,14 +364,16 @@ def to_array(
         return a
 
 
-def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def match_degree_sums(
+    d: np.ndarray, s: np.ndarray, fix_type: str = "uniform"
+) -> tuple[np.ndarray, np.ndarray]:
     """Adjust degree sequences to satisfy sum constraints for hypergraph construction.
 
     Parameters
     ----------
-    k1 : np.ndarray
+    d : np.ndarray
         Node degree sequence
-    k2 : np.ndarray
+    s : np.ndarray
         Edge size sequence
 
     Returns
@@ -423,42 +386,28 @@ def fix_degrees(k1: np.ndarray, k2: np.ndarray) -> tuple[np.ndarray, np.ndarray]
     This function ensures that the sum of node degrees equals the sum of edge sizes,
     which is a necessary condition for forming a valid hypergraph.
     """
+
+    N = len(d)
+    M = len(s)
     # Fix the sums not matching one another
-    diff = k1.sum() - k2.sum()
+    deltaS = d.sum() - s.sum()
 
-    if diff > 0:
-        # Node degrees sum is larger - increase edge sizes
-        while diff > 0:
-            i = np.random.randint(0, len(k2))
-            k2[i] += 1
-            diff -= 1
-    else:
-        # Edge sizes sum is larger - increase node degrees
-        while diff < 0:
-            i = np.random.randint(0, len(k1))
-            k1[i] += 1
-            diff += 1
+    if deltaS < 0:
+        if fix_type == "uniform":
+            idx = np.random.choice(np.arange(N), -deltaS)
+        elif fix_type == "proportional":
+            idx = np.random.choice(np.arange(N), -deltaS, p=d / d.sum())
+        for i in idx:
+            d[i] += 1
+    elif deltaS > 0:
+        if fix_type == "uniform":
+            idx = np.random.choice(np.arange(M), deltaS)
+        elif fix_type == "proportional":
+            idx = np.random.choice(np.arange(M), deltaS, p=s / s.sum())
+        for i in idx:
+            s[i] += 1
 
-    # a = k1
-    # b = k2
-    # import random
-    # for k in range(n):
-    #     sum1 = a[: k + 1].sum()
-    #     sum2 = (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum()
-
-    #     while sum1 > sum2:
-    #         ids1 = np.where(b < k + 1)
-    #         ids2 = np.where(b >= k + 1)
-    #         # if
-    #         i = random.choice(ids1)
-    #         j = random.choices(ids2)
-    #         b[i] += 1
-    #         b[j] -= 1
-    #         sum2 = (b * (b < k + 1)).sum() + (k + 1) * (b >= k + 1).sum()
-    #         print(sum1, sum2)
-    #     print(k)
-
-    return k1, k2
+    return d, s
 
 
 def power_law(
@@ -492,12 +441,14 @@ def power_law(
     if alpha == -1:
         # Special case for alpha = -1 to avoid division by zero
         return np.round(
-            np.exp(np.log(minval) + u * (np.log(maxval) - np.log(minval)))
+            np.exp(
+                np.log(minval - 0.5) + u * (np.log(maxval + 0.5) - np.log(minval - 0.5))
+            )
         ).astype(int)
     else:
         # General case
-        a = minval ** (1 + alpha)
-        b = maxval ** (1 + alpha)
+        a = (minval - 0.5) ** (1 + alpha)
+        b = (maxval + 0.5) ** (1 + alpha)
         return np.round((a + u * (b - a)) ** (1 / (1 + alpha))).astype(int)
 
 
@@ -551,3 +502,20 @@ def to_imshow_orientation(A: np.ndarray) -> np.ndarray:
         The transposed and flipped array.
     """
     return np.flipud(A.T)
+
+
+def compare_vector_to_distribution(val, dist, x, epsilon=1e-16):
+    p = dict(zip(x, dist.pmf(x)))
+
+    vals, counts = np.unique(val, return_counts=True)
+    p_data = dict(zip(vals, counts / counts.sum()))
+
+    return kl_divergence(p_data, p, epsilon=epsilon)
+
+
+def kl_divergence(p, q, epsilon=1e-16):
+    kl_div = 0
+    for v in q:
+        if v in p and q[v] != 0 and p[v] != 0:
+            kl_div += p[v] * np.log(p[v] / (q[v] + epsilon))
+    return kl_div

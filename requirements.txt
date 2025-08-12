@@ -1,4 +1,7 @@
 arch >= 7.0
+arviz
 numpy
 scipy
 xgi > 0.8
+joblib
+cmasher

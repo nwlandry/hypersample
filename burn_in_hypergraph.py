@@ -1,28 +1,34 @@
+import os
+from sys import argv, platform
+
 import numpy as np
 import xgi
+from joblib import Parallel, delayed
 
 from hypersample import *
 
-datasets = [
-    "contact-high-school",
-    "contact-primary-school",
-    "diseasome",
-    "email-enron",
-    "invs13",
-    "invs15",
-    "plant-pollinator-mpl-015",
-    "plant-pollinator-mpl-016",
-    "plant-pollinator-mpl-049",
-    "plant-pollinator-mpl-062",
-    "sfhh-conference",
-]
-realizations = 100
+timeout = 99999
+data_folder = "data/burn-in-hypergraph"
 
-bi = np.zeros((len(datasets), realizations))
-for i, d in enumerate(datasets):
-    H = xgi.load_xgi_data(d)
-    for j in range(realizations):
-        bi[i, j] = burn_in(H.copy())
-        print(i, j)
+realizations = 1000
 
-np.savetxt("data/sampling_gap_hypergraph.csv", bi, delimiter=",")
+dataset = argv[1]
+
+if platform == "linux" or platform == "linux2":
+    num_threads = len(os.sched_getaffinity(0))
+elif platform == "darwin" or platform == "win32":
+    num_threads = os.cpu_count()
+
+
+def mem_safe_burn_in(dataset):
+    H = xgi.load_xgi_data(dataset)
+    return burn_in(H)
+
+
+os.makedirs(data_folder, exist_ok=True)
+if f"burn-in_hypergraph_{dataset}.txt" not in os.listdir(data_folder):
+    bi = Parallel(n_jobs=num_threads, timeout=timeout)(
+        delayed(mem_safe_burn_in)(dataset) for _ in range(realizations)
+    )
+
+    np.savetxt(f"{data_folder}/burn-in_hypergraph_{dataset}.txt", bi, fmt="%d")
