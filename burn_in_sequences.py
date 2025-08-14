@@ -3,6 +3,7 @@ from os.path import join
 from sys import argv, platform
 
 import xgi
+from filelock import FileLock
 from joblib import Parallel, delayed
 
 from hypersample import *
@@ -20,14 +21,13 @@ elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
 
-def mem_safe_burn_in(dataset, filepath):
+def run_burn_in(dataset, filepath):
+    LOCK_FILE = filepath + ".lock"
     H = xgi.load_xgi_data(dataset)
-    k = H.nodes.degree.asnumpy()
-    s = H.edges.size.asnumpy()
-    H = bipartite_havel_hakimi(k, s)
     b = burn_in(H)
-    with open(filepath, "a") as f:
-        f.write(f"{b}\n")
+    with FileLock(LOCK_FILE):
+        with open(filepath, "a", encoding="utf-8") as f:
+            f.write(f"{b}\n")
 
 
 os.makedirs(data_folder, exist_ok=True)
@@ -51,6 +51,6 @@ else:
 if run:
     filepath = f"{data_folder}/burn-in_sequences_{dataset}.txt"
     Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(mem_safe_burn_in)(dataset, filepath)
-        for _ in range(remaining_realizations)
+        delayed(run_burn_in)(dataset, filepath) for _ in range(remaining_realizations)
     )
+    os.remove(filepath + ".lock")
