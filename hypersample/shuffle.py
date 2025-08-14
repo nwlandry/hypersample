@@ -7,7 +7,7 @@ import xgi
 from arch.unitroot import DFGLS
 
 from . import utilities
-from .utilities import Assortativity
+from .assortativity import Assortativity
 
 __all__ = [
     "sample",
@@ -259,7 +259,7 @@ def burn_in(
         a = Assortativity(H)
 
     print("Sampling gap is unknown. Using heuristic.")
-    gap = 1000
+    gap = H.num_edges
 
     if track_assortativity:
         a_list = [a.get()]

@@ -1,4 +1,12 @@
-from . import configuration_model, shuffle, stub_matching, utilities, realizability
+from . import (
+    assortativity,
+    configuration_model,
+    shuffle,
+    stub_matching,
+    utilities,
+    realizability,
+)
+from .assortativity import *
 from .configuration_model import *
 from .shuffle import *
 from .stub_matching import *
