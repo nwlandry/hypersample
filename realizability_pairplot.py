@@ -33,7 +33,7 @@ elif platform == "darwin" or platform == "win32":
 
 def get_realizability(i, j, k, d1, v1, d2, v2, N, fix_type):
     d = sample(N, v1, d1)
-    M = round(N * mean_dist(v1, d1) / mean_dist(v2, d2))
+    M = round(d.sum() / mean_dist(v2, d2))
     s = sample(M, v2, d2)
 
     dsum = d.sum()
