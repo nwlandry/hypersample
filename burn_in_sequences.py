@@ -10,6 +10,7 @@ from hypersample import *
 
 timeout = 99999
 data_folder = "data/burn-in-sequences"
+hypergraphs_folder = "data/hypergraphs"
 realizations = 1000
 regenerate = False
 
@@ -21,9 +22,9 @@ elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
 
-def run_burn_in(dataset, filepath):
+def run_burn_in(hypergraphs_folder, dataset, filepath):
     LOCK_FILE = filepath + ".lock"
-    H = xgi.load_xgi_data(dataset)
+    H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
     b = burn_in(H)
     with FileLock(LOCK_FILE):
         with open(filepath, "a", encoding="utf-8") as f:
@@ -47,10 +48,14 @@ elif f"burn-in_sequences_{dataset}.txt" in os.listdir(data_folder):
 else:
     run = False
 
-
+os.makedirs(hypergraphs_folder, exist_ok=True)
 if run:
+    if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
+        H = xgi.load_xgi_data(dataset)
+        xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
+    
     filepath = f"{data_folder}/burn-in_sequences_{dataset}.txt"
     Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(run_burn_in)(dataset, filepath) for _ in range(remaining_realizations)
+        delayed(run_burn_in)(hypergraphs_folder, dataset, filepath) for _ in range(remaining_realizations)
     )
     os.remove(filepath + ".lock")
