@@ -1,13 +1,14 @@
 import os
+from os.path import join
 from sys import argv, platform
 
 import numpy as np
-from os.path import join
 import xgi
+from filelock import FileLock
 from joblib import Parallel, delayed
 
-from filelock import FileLock
 from hypersample import *
+
 
 def run_burn_in(hypergraphs_folder, dataset, filepath):
     LOCK_FILE = filepath + ".lock"
@@ -15,7 +16,7 @@ def run_burn_in(hypergraphs_folder, dataset, filepath):
     sg = sampling_gap(H)
     with FileLock(LOCK_FILE):
         with open(filepath, "a", encoding="utf-8") as f:
-            f.write(f"{b}\n")
+            f.write(f"{sg}\n")
 
 
 timeout = 99999
@@ -25,6 +26,9 @@ realizations = 100
 regenerate = False
 
 dataset = argv[1]
+
+
+filepath = join(data_folder, f"sampling_gap_{dataset}.txt")
 
 if platform == "linux" or platform == "linux2":
     num_threads = len(os.sched_getaffinity(0))
@@ -54,8 +58,7 @@ if run:
         xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
 
     Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(sampling_gap)(
-            H.copy(),
-        )
+        delayed(sampling_gap)(hypergraphs_folder, dataset, filepath)
         for _ in range(remaining_realizations)
     )
+    os.remove(filepath + ".lock")

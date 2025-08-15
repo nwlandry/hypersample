@@ -53,9 +53,10 @@ if run:
     if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
         H = xgi.load_xgi_data(dataset)
         xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
-    
+
     filepath = f"{data_folder}/burn-in_sequences_{dataset}.txt"
     Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(run_burn_in)(hypergraphs_folder, dataset, filepath) for _ in range(remaining_realizations)
+        delayed(run_burn_in)(hypergraphs_folder, dataset, filepath)
+        for _ in range(remaining_realizations)
     )
     os.remove(filepath + ".lock")
