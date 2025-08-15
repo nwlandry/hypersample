@@ -168,3 +168,5 @@ test.*
 slurm/
 
 .vscode
+
+_OBS
