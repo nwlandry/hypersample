@@ -2,6 +2,7 @@
 #SBATCH --partition=standard
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=32
+#SBATCH --mem=256GB
 #SBATCH --time=100:00:00
 #SBATCH --mail-type=all
 #SBATCH --mail-user=nicholas.landry@virginia.edu
@@ -16,6 +17,8 @@ conda activate configmodel
 
 python --version
 
-OPTS=$(sed -n "${SLURM_ARRAY_TASK_ID}"p datasets.txt)
+DATASET=$(sed -n "${SLURM_ARRAY_TASK_ID}"p datasets.txt)
 
-python burn_in_hypergraph.py $OPTS
+echo $DATASET
+
+python burn_in_hypergraph.py $DATASET

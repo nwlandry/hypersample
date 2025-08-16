@@ -165,8 +165,6 @@ test.*
 .DS_Store
 *.code-workspace
 
-slurm/
-
 .vscode
 
 _OBS
