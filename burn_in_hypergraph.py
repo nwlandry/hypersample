@@ -12,10 +12,19 @@ from hypersample import *
 def run_burn_in(hypergraphs_folder, dataset, filepath):
     LOCK_FILE = filepath + ".lock"
     H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
+    print("Loaded hypergraph!", flush=True)
     b = burn_in(H)
-    with FileLock(LOCK_FILE):
-        with open(filepath, "a", encoding="utf-8") as f:
-            f.write(f"{b}\n")
+    print("Burn-in calculated!", flush=True)
+    try:
+        with FileLock(LOCK_FILE, timeout=10):
+            with open(filepath, "a", encoding="utf-8") as f:
+                f.write(f"{b}\n")
+    except TimeoutError:
+        print(f"Lock file {LOCK_FILE} is stale.")
+        # optionally remove manually
+        if os.path.exists(LOCK_FILE):
+            os.remove(LOCK_FILE)
+    print("Saved to file!", flush=True)
 
 
 timeout = 99999

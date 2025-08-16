@@ -110,7 +110,9 @@ def sampling_gap(
     delta: int = 0.1,
     parallel: bool = False,
     heuristic: bool = False,
-    burnin_steps: int | None = None,
+    burnin_steps: int = None,
+    verbose: bool = False,
+    num_threads: int = None,
 ) -> int:
     """Estimate the sampling gap for a given hypergraph.
 
@@ -134,7 +136,7 @@ def sampling_gap(
         Lag for the auto-correlation test.
     alpha : float, default=0.05
         Significance level for the auto-correlation test.
-    delta : int, default=1
+    delta : int, default=0.1
         Increment for the sampling gap, in multiples of the number of edges.
     parallel : bool, default=True
         Whether to run chains in parallel using ProcessPoolExecutor.
@@ -157,14 +159,17 @@ def sampling_gap(
     assortativity = a if a is not None else Assortativity(H)
 
     # Initial gap estimate
-    gap_estimate = num_edges
     failed_chains = C
     gap_increment = int(delta * num_edges)
+    gap_estimate = num_edges - gap_increment
 
     # Perform burn-in
     if burnin_steps is None:
-        burnin_steps = 10 * num_edges
+        burnin_steps = 100 * num_edges
     burn_in(H, burnin_steps=burnin_steps)
+
+    if verbose:
+        print("Burn-in complete!", flush=True)
 
     # Create independent chains for testing
     chains = [H.copy() for _ in range(C)]
@@ -174,7 +179,7 @@ def sampling_gap(
         gap_estimate += gap_increment
         failed_chains = 0
         if parallel:
-            with ProcessPoolExecutor() as executor:
+            with ProcessPoolExecutor(max_workers=num_threads) as executor:
                 futures = [
                     executor.submit(
                         _process_chain, chain, a, gap_estimate, T, lag, alpha
@@ -192,7 +197,8 @@ def sampling_gap(
             for a, chain in zip(chain_assortativities, chains):
                 if _process_chain(chain, a, gap_estimate, T, lag, alpha):
                     failed_chains += 1
-
+        if verbose:
+            print(f"Finished gap = {round(gap_estimate/num_edges, 2)}|E|", flush=True)
     return gap_estimate
 
 
@@ -346,6 +352,8 @@ def _process_chain(
     for _t in range(T):
         for _g in range(gap_estimate):
             _shuffle(H, a)
+        # This creates a sequence of length T, populated with
+        # the assortativity values obtained after the sampling gap
         sequence.append(a.get())
 
     # Test for autocorrelation

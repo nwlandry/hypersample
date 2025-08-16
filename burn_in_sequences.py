@@ -25,10 +25,13 @@ elif platform == "darwin" or platform == "win32":
 def run_burn_in(hypergraphs_folder, dataset, filepath):
     LOCK_FILE = filepath + ".lock"
     H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
+    print("Loaded hypergraph!", flush=True)
     b = burn_in(H)
+    print("Burn-in calculated!", flush=True)
     with FileLock(LOCK_FILE):
         with open(filepath, "a", encoding="utf-8") as f:
             f.write(f"{b}\n")
+    print("Saved to file!", flush=True)
 
 
 os.makedirs(data_folder, exist_ok=True)
