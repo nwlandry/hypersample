@@ -9,7 +9,7 @@ from hypersample import *
 timeout = 99999
 data_folder = "data/sampling-gap"
 hypergraphs_folder = "data/hypergraphs"
-regenerate = True
+regenerate = False
 
 dataset = argv[1]
 
@@ -36,7 +36,7 @@ if run:
     else:
         gap_estimate = 0
 
-    print(gap_estimate, flush=True)
+    print(f"The starting estimate of the sampling gap is {gap_estimate}", flush=True)
 
     if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
         H = xgi.load_xgi_data(dataset)
