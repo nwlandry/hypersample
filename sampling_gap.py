@@ -22,8 +22,6 @@ if platform == "linux" or platform == "linux2":
 elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
-num_threads = 2
-
 os.makedirs(data_folder, exist_ok=True)
 if f"sampling_gap_{dataset}.txt" not in os.listdir(data_folder) or regenerate:
     run = True
@@ -49,7 +47,7 @@ if run:
     sg = sampling_gap(
         H,
         verbose=True,
-        T=16,
+        T=500,
         num_threads=num_threads,
         gap_estimate=gap_estimate,
         incremental_filepath=incremental_filepath,
