@@ -59,3 +59,5 @@ if run:
     print("Saved to file!", flush=True)
 
     os.remove(incremental_filepath)
+else:
+    print("Sampling gap already calculated!", flush=True)
