@@ -3,6 +3,7 @@ from os.path import join
 from sys import argv, platform
 
 import xgi
+
 from hypersample import *
 
 timeout = 99999
@@ -14,6 +15,7 @@ dataset = argv[1]
 
 
 filepath = join(data_folder, f"sampling_gap_{dataset}.txt")
+incremental_filepath = join(data_folder, f"incremental_sampling_gap_{dataset}.txt")
 
 if platform == "linux" or platform == "linux2":
     num_threads = len(os.sched_getaffinity(0))
@@ -30,15 +32,32 @@ else:
 
 os.makedirs(hypergraphs_folder, exist_ok=True)
 if run:
+    if f"incremental_sampling_gap_{dataset}.txt" in os.listdir(data_folder):
+        with open(incremental_filepath, "r") as f:
+            gap_estimate = int(f.readlines()[-1])
+    else:
+        gap_estimate = 0
+
+    print(gap_estimate, flush=True)
+
     if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
         H = xgi.load_xgi_data(dataset)
         xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
 
     H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
     print("Loaded hypergraph!", flush=True)
-    sg = sampling_gap(H, verbose=True, T=16, num_threads=num_threads)
+    sg = sampling_gap(
+        H,
+        verbose=True,
+        T=16,
+        num_threads=num_threads,
+        gap_estimate=gap_estimate,
+        incremental_filepath=incremental_filepath,
+    )
     print("Sampling gap calculated!", flush=True)
 
     with open(filepath, "w", encoding="utf-8") as f:
         f.write(f"{sg}\n")
     print("Saved to file!", flush=True)
+
+    os.remove(incremental_filepath)

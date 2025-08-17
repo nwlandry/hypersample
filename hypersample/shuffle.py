@@ -111,8 +111,10 @@ def sampling_gap(
     parallel: bool = False,
     heuristic: bool = False,
     burnin_steps: int = None,
+    gap_estimate: int = 0,
     verbose: bool = False,
     num_threads: int = None,
+    incremental_filepath: str = None,
 ) -> int:
     """Estimate the sampling gap for a given hypergraph.
 
@@ -144,6 +146,15 @@ def sampling_gap(
         If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
     burnin_steps : int | None, default=None
         Number of edge shuffles to perform during burn-in. If None, uses default.
+    gap_estimate : int, default 0
+        The guess to start with for the sampling gap
+    verbose : bool, default 0
+        Whether to print the progress of the algo
+    num_threads : int, default None
+        The number of threads with which to parallelize
+    incremental_filepath : str, default None
+        The filepath to store the sampling gaps tried.
+
 
     Returns
     -------
@@ -161,7 +172,6 @@ def sampling_gap(
     # Initial gap estimate
     failed_chains = C
     gap_increment = int(delta * num_edges)
-    gap_estimate = num_edges - gap_increment
 
     # Perform burn-in
     if burnin_steps is None:
@@ -199,6 +209,10 @@ def sampling_gap(
                     failed_chains += 1
         if verbose:
             print(f"Finished gap = {round(gap_estimate/num_edges, 2)}|E|", flush=True)
+
+        if incremental_filepath:
+            with open(incremental_filepath, "a") as f:
+                f.write(f"{gap_estimate}\n")
     return gap_estimate
 
 
