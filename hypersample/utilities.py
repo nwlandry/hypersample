@@ -262,27 +262,30 @@ def match_degree_sums(
     which is a necessary condition for forming a valid hypergraph.
     """
 
-    N = len(d)
-    M = len(s)
+    d_ = d.copy()
+    s_ = s.copy()
+
+    N = len(d_)
+    M = len(s_)
     # Fix the sums not matching one another
-    deltaS = d.sum() - s.sum()
+    deltaS = d_.sum() - s_.sum()
 
     if deltaS < 0:
         if fix_type == "uniform":
             idx = np.random.choice(np.arange(N), -deltaS)
         elif fix_type == "proportional":
-            idx = np.random.choice(np.arange(N), -deltaS, p=d / d.sum())
+            idx = np.random.choice(np.arange(N), -deltaS, p=d_ / d_.sum())
         for i in idx:
-            d[i] += 1
+            d_[i] += 1
     elif deltaS > 0:
         if fix_type == "uniform":
             idx = np.random.choice(np.arange(M), deltaS)
         elif fix_type == "proportional":
-            idx = np.random.choice(np.arange(M), deltaS, p=s / s.sum())
+            idx = np.random.choice(np.arange(M), deltaS, p=s_ / s_.sum())
         for i in idx:
-            s[i] += 1
+            s_[i] += 1
 
-    return d, s
+    return d_, s_
 
 
 def power_law(
