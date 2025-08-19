@@ -1,33 +1,44 @@
 import os
+from os.path import join
 from sys import argv, platform
 
-import numpy as np
 import xgi
-from joblib import Parallel, delayed
-
 from hypersample import *
 
 timeout = 99999
 data_folder = "data/sampling-gap"
-
-realizations = 100
+hypergraphs_folder = "data/hypergraphs"
+regenerate = True
 
 dataset = argv[1]
+
+
+filepath = join(data_folder, f"sampling_gap_{dataset}.txt")
 
 if platform == "linux" or platform == "linux2":
     num_threads = len(os.sched_getaffinity(0))
 elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
+num_threads = 2
+
 os.makedirs(data_folder, exist_ok=True)
-if f"{data_folder}/sampling_gap_{dataset}.txt" not in os.listdir(data_folder):
-    H = xgi.load_xgi_data(dataset)
+if f"sampling_gap_{dataset}.txt" not in os.listdir(data_folder) or regenerate:
+    run = True
+else:
+    run = False
 
-    sg = Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(sampling_gap)(
-            H.copy(),
-        )
-        for _ in range(realizations)
-    )
+os.makedirs(hypergraphs_folder, exist_ok=True)
+if run:
+    if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
+        H = xgi.load_xgi_data(dataset)
+        xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
 
-    np.savetxt(f"{data_folder}/sampling_gap_{dataset}.txt", sg, fmt="%d")
+    H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
+    print("Loaded hypergraph!", flush=True)
+    sg = sampling_gap(H, verbose=True, T=16, num_threads=num_threads)
+    print("Sampling gap calculated!", flush=True)
+
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(f"{sg}\n")
+    print("Saved to file!", flush=True)
