@@ -1,5 +1,5 @@
 import random
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from multiprocessing import Pool
 from warnings import warn
 
 import numpy as np
@@ -13,6 +13,7 @@ __all__ = [
     "sample",
     "sampling_gap",
     "burn_in",
+    "sampling_gap_parallel",
 ]
 
 
@@ -108,7 +109,104 @@ def sampling_gap(
     lag: int = 1,
     alpha: float = 0.05,
     delta: int = 0.1,
-    parallel: bool = False,
+    heuristic: bool = False,
+    burnin_steps: int = None,
+    gap_estimate: int = 0,
+    verbose: bool = False,
+    incremental_filepath: str = None,
+) -> int:
+    """Estimate the sampling gap for a given hypergraph.
+
+    Determines the minimum number of edge shuffles needed between samples to ensure
+    statistical independence. Uses multiple independent Markov chains and tests for
+    auto-correlation to find an appropriate gap.
+
+    Parameters
+    ----------
+    H : xgi.Hypergraph
+        The hypergraph for which to estimate the sampling gap. This hypergraph WILL be modified.
+    a : Assortativity | None, default=None
+        Precomputed assortativity object. If None, one will be created.
+    T : int, default=500
+        Length of each independent chain.
+    C : int, default=10
+        Number of chains to run.
+    u : int, default=1
+        Maximum number of chains that can fail the auto-correlation test.
+    lag : int, default=1
+        Lag for the auto-correlation test.
+    alpha : float, default=0.05
+        Significance level for the auto-correlation test.
+    delta : int, default=0.1
+        Increment for the sampling gap, in multiples of the number of edges.
+    heuristic : bool, default=False
+        If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
+    burnin_steps : int | None, default=None
+        Number of edge shuffles to perform during burn-in. If None, uses default.
+    gap_estimate : int, default 0
+        The guess to start with for the sampling gap
+    verbose : bool, default 0
+        Whether to print the progress of the algo
+    incremental_filepath : str, default None
+        The filepath to store the sampling gaps tried.
+
+
+    Returns
+    -------
+    int
+        Estimated sampling gap (number of edge shuffles required between samples).
+    """
+    num_edges = H.num_edges
+
+    if heuristic:
+        return 2 * num_edges
+
+    # Prepare assortativity object
+    assortativity = a if a is not None else Assortativity(H)
+
+    # Initial gap estimate
+    failed_chains = C
+    gap_increment = int(delta * num_edges)
+
+    # Perform burn-in
+    if burnin_steps is None:
+        burnin_steps = 100 * num_edges
+
+    burn_in(H, burnin_steps=burnin_steps)
+
+    if verbose:
+        print("Burn-in complete!", flush=True)
+
+    # Create independent chains for testing
+    chains = [H.copy() for _ in range(C)]
+    chain_assortativities = [assortativity.copy() for _ in range(C)]
+
+    while failed_chains > u:
+        gap_estimate += gap_increment
+        failed_chains = 0
+        for a, chain in zip(chain_assortativities, chains):
+            if _process_chain(chain, a, gap_estimate, T, lag, alpha):
+                failed_chains += 1
+                if failed_chains > u:
+                    break
+        if verbose:
+            print(f"Finished gap = {round(gap_estimate/num_edges, 2)}|E|", flush=True)
+
+        if incremental_filepath:
+            with open(incremental_filepath, "a") as f:
+                f.write(f"{gap_estimate}\n")
+    return gap_estimate
+
+
+def sampling_gap_parallel(
+    H: xgi.Hypergraph,
+    a: Assortativity | None = None,
+    T: int = 500,
+    C: int = 10,
+    u: int = 1,
+    lag: int = 1,
+    alpha: float = 0.05,
+    delta: int = 0.1,
     heuristic: bool = False,
     burnin_steps: int = None,
     gap_estimate: int = 0,
@@ -140,8 +238,6 @@ def sampling_gap(
         Significance level for the auto-correlation test.
     delta : int, default=0.1
         Increment for the sampling gap, in multiples of the number of edges.
-    parallel : bool, default=True
-        Whether to run chains in parallel using ProcessPoolExecutor.
     heuristic : bool, default=False
         If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
     burnin_steps : int | None, default=None
@@ -176,6 +272,7 @@ def sampling_gap(
     # Perform burn-in
     if burnin_steps is None:
         burnin_steps = 100 * num_edges
+
     burn_in(H, burnin_steps=burnin_steps)
 
     if verbose:
@@ -185,34 +282,29 @@ def sampling_gap(
     chains = [H.copy() for _ in range(C)]
     chain_assortativities = [assortativity.copy() for _ in range(C)]
 
-    while failed_chains > u:
-        gap_estimate += gap_increment
-        failed_chains = 0
-        if parallel:
-            with ProcessPoolExecutor(max_workers=num_threads) as executor:
-                futures = [
-                    executor.submit(
-                        _process_chain, chain, a, gap_estimate, T, lag, alpha
-                    )
-                    for chain, a in zip(chains, chain_assortativities)
-                ]
+    _worker_data = None
 
-                for future in as_completed(futures):
-                    if future.result():
-                        # auto-correlation detected
-                        failed_chains += 1
-                        if failed_chains > u:
-                            executor.shutdown(wait=False, cancel_futures=True)
-        else:
-            for a, chain in zip(chain_assortativities, chains):
-                if _process_chain(chain, a, gap_estimate, T, lag, alpha):
-                    failed_chains += 1
-        if verbose:
-            print(f"Finished gap = {round(gap_estimate/num_edges, 2)}|E|", flush=True)
+    with Pool(
+        processes=num_threads,
+        initializer=_init_worker,
+        initargs=(chains, chain_assortativities, T, lag, alpha),
+    ) as pool:
+        while failed_chains > u:
+            gap_estimate += gap_increment
+            failed_chains = 0
+            results = pool.map(
+                _process_chain_index, [(i, gap_estimate) for i in range(C)]
+            )
+            failed_chains = sum(results)
 
-        if incremental_filepath:
-            with open(incremental_filepath, "a") as f:
-                f.write(f"{gap_estimate}\n")
+            if verbose:
+                print(
+                    f"Finished gap = {round(gap_estimate/num_edges, 2)}|E|", flush=True
+                )
+
+            if incremental_filepath:
+                with open(incremental_filepath, "a") as f:
+                    f.write(f"{gap_estimate}\n")
     return gap_estimate
 
 
@@ -372,3 +464,16 @@ def _process_chain(
 
     # Test for autocorrelation
     return utilities.auto_correlation_test(sequence, lag, alpha)
+
+
+def _init_worker(chains, chain_assortativities, T, lag, alpha):
+    global _worker_data
+    _worker_data = (chains, chain_assortativities, T, lag, alpha)
+
+
+def _process_chain_index(args):
+    idx, gap_estimate = args
+    chains, chain_assortativities, T, lag, alpha = _worker_data
+    chain = chains[idx]
+    a = chain_assortativities[idx]
+    return _process_chain(chain, a, gap_estimate, T, lag, alpha)
