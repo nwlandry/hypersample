@@ -53,8 +53,8 @@ if __name__ == "__main__":
         sg = sampling_gap(
             H,
             verbose=True,
-            T=10,
-            C=4,
+            T=500,
+            C=10,
             # num_threads=num_threads,
             gap_estimate=gap_estimate,
             incremental_filepath=incremental_filepath,
