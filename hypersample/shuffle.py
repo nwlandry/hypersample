@@ -54,7 +54,7 @@ def sample(
     ValueError
         If sampling gap provided is negative or nsamples is less than 1.
     """
-
+    edge_ids = list(H.edges)
     if nsamples < 1:
         raise ValueError("Number of samples must be positive.")
 
@@ -82,11 +82,11 @@ def sample(
         H_list = [H]
         for _n in range(nsamples - 1):
             for _g in range(gap):
+                e_id1, e_id2 = random.sample(edge_ids, 2)
                 if track_assortativity:
-                    _shuffle(H, a)
+                    _shuffle(H, e_id1, e_id2, a)
                     a_list.append(a.get())
                 else:
-                    e_id1, e_id2 = random.sample(list(H.edges), 2)
                     H.random_edge_shuffle(e_id1, e_id2)
 
             H_list.append(H.copy())
@@ -157,6 +157,7 @@ def sampling_gap(
         Estimated sampling gap (number of edge shuffles required between samples).
     """
     num_edges = H.num_edges
+    edge_ids = list(H.edges)
 
     if heuristic:
         return 2 * num_edges
@@ -185,7 +186,7 @@ def sampling_gap(
         gap_estimate += gap_increment
         failed_chains = 0
         for a, chain in zip(chain_assortativities, chains):
-            if _process_chain(chain, a, gap_estimate, T, lag, alpha):
+            if _process_chain(chain, edge_ids, a, gap_estimate, T, lag, alpha):
                 failed_chains += 1
                 if failed_chains > u:
                     break
@@ -258,6 +259,7 @@ def sampling_gap_parallel(
         Estimated sampling gap (number of edge shuffles required between samples).
     """
     num_edges = H.num_edges
+    edge_ids = list(H.edges)
 
     if heuristic:
         return 2 * num_edges
@@ -281,13 +283,14 @@ def sampling_gap_parallel(
     # Create independent chains for testing
     chains = [H.copy() for _ in range(C)]
     chain_assortativities = [assortativity.copy() for _ in range(C)]
+    chain_assortativities = [assortativity.copy() for _ in range(C)]
 
     _worker_data = None
 
     with Pool(
         processes=num_threads,
         initializer=_init_worker,
-        initargs=(chains, chain_assortativities, T, lag, alpha),
+        initargs=(chains, edge_ids, chain_assortativities, T, lag, alpha),
     ) as pool:
         while failed_chains > u:
             gap_estimate += gap_increment
@@ -346,6 +349,7 @@ def burn_in(
         If the burn-in process fails to converge after `max_iter` iterations.
         If the sampling gap is unknown and a guess is not provided.
     """
+    edge_ids = list(H.edges)
     if heuristic:
         burnin_steps = 10 * H.num_edges
 
@@ -354,12 +358,12 @@ def burn_in(
         a_list = [a.get()]
 
     if burnin_steps is not None and burnin_steps >= 0:
+        e_id1, e_id2 = random.sample(edge_ids, 2)
         for _ in range(burnin_steps):
             if track_assortativity:
-                _shuffle(H, a)
+                _shuffle(H, e_id1, e_id2, a)
                 a_list.append(a.get())
             else:
-                e_id1, e_id2 = random.sample(list(H.edges), 2)
                 H.random_edge_shuffle(e_id1, e_id2)
 
         if track_assortativity:
@@ -379,8 +383,9 @@ def burn_in(
     burnin_steps = 0
     for _ in range(max_iter):
         test_rho = np.zeros(gap)
+        e_id1, e_id2 = random.sample(edge_ids, 2)
         for i in range(gap):
-            _shuffle(H, a)
+            _shuffle(H, e_id1, e_id2, a)
             test_rho[i] = a.get()
             burnin_steps += 1
 
@@ -401,7 +406,7 @@ def burn_in(
 # ----- Helper functions -----
 
 
-def _shuffle(H: xgi.Hypergraph, a: Assortativity) -> None:
+def _shuffle(H: xgi.Hypergraph, e_id1, e_id2, a: Assortativity) -> None:
     """Perform a single edge shuffle and update assortativity.
 
     Parameters
@@ -411,7 +416,6 @@ def _shuffle(H: xgi.Hypergraph, a: Assortativity) -> None:
     a : Assortativity
         Assortativity object to update after shuffling.
     """
-    e_id1, e_id2 = random.sample(list(H.edges), 2)
     e1 = list(H._edge[e_id1])
     e2 = list(H._edge[e_id2])
     H.random_edge_shuffle(e_id1, e_id2)
@@ -422,6 +426,7 @@ def _shuffle(H: xgi.Hypergraph, a: Assortativity) -> None:
 
 def _process_chain(
     H: xgi.Hypergraph,
+    edge_ids: list,
     a: Assortativity,
     gap_estimate: int,
     T: int,
@@ -451,13 +456,13 @@ def _process_chain(
         True if auto-correlation is detected, False otherwise.
     """
     sequence = []
-
     # Generate sequence of assortativity values
     # construct sequence S so that
     # for 1 <= i <= T, S[i] = measure(x_(eta * (i - 1) + 1))
     for _t in range(T):
         for _g in range(gap_estimate):
-            _shuffle(H, a)
+            e_id1, e_id2 = random.sample(edge_ids, 2)
+            _shuffle(H,e_id1, e_id2, a)
         # This creates a sequence of length T, populated with
         # the assortativity values obtained after the sampling gap
         sequence.append(a.get())
@@ -466,14 +471,14 @@ def _process_chain(
     return utilities.auto_correlation_test(sequence, lag, alpha)
 
 
-def _init_worker(chains, chain_assortativities, T, lag, alpha):
+def _init_worker(chains, edge_ids, chain_assortativities, T, lag, alpha):
     global _worker_data
-    _worker_data = (chains, chain_assortativities, T, lag, alpha)
+    _worker_data = (chains, edge_ids, chain_assortativities, T, lag, alpha)
 
 
 def _process_chain_index(args):
     idx, gap_estimate = args
-    chains, chain_assortativities, T, lag, alpha = _worker_data
+    chains, edge_ids, chain_assortativities, T, lag, alpha = _worker_data
     chain = chains[idx]
     a = chain_assortativities[idx]
-    return _process_chain(chain, a, gap_estimate, T, lag, alpha)
+    return _process_chain(chain, edge_ids, a, gap_estimate, T, lag, alpha)
