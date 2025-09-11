@@ -462,7 +462,7 @@ def _process_chain(
     for _t in range(T):
         for _g in range(gap_estimate):
             e_id1, e_id2 = random.sample(edge_ids, 2)
-            _shuffle(H,e_id1, e_id2, a)
+            _shuffle(H, e_id1, e_id2, a)
         # This creates a sequence of length T, populated with
         # the assortativity values obtained after the sampling gap
         sequence.append(a.get())

@@ -9,11 +9,16 @@ from hypersample import *
 
 if __name__ == "__main__":
     timeout = 99999
-    data_folder = "data/sampling-gap"
     hypergraphs_folder = "data/hypergraphs"
     regenerate = True
 
     dataset = argv[1]
+    simple = argv[2].lower() == "true"
+
+    if simple:
+        data_folder = "data/sampling-gap-simple"
+    else:
+        data_folder = "data/sampling-gap"
 
     filepath = join(data_folder, f"sampling_gap_{dataset}.txt")
     incremental_filepath = join(data_folder, f"incremental_sampling_gap_{dataset}.txt")
@@ -46,6 +51,9 @@ if __name__ == "__main__":
             xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
 
         H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
+
+        if simple:
+            H.merge_duplicate_edges()
         print("Loaded hypergraph!", flush=True)
 
         start = time.time()
