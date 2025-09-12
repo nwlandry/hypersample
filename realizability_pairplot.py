@@ -20,7 +20,7 @@ realizations = 100
 # this is the free parameter
 dist_params = {
     "negative-binomial": [-2, -0.004364805402450088],
-    "power-law": [-6, 0],
+    "power-law": [-4, 0],
     "binomial": [0.1, 0.9],
     "poisson": [1, 61],
 }

@@ -9,12 +9,17 @@ from joblib import Parallel, delayed
 from hypersample import *
 
 timeout = 99999
-data_folder = "data/burn-in-sequences"
 hypergraphs_folder = "data/hypergraphs"
 realizations = 1000
 regenerate = False
 
 dataset = argv[1]
+simple = argv[2].lower() == "true"
+
+if simple:
+    data_folder = "data/burn-in-sequences-simple"
+else:
+    data_folder = "data/burn-in-sequences"
 
 if platform == "linux" or platform == "linux2":
     num_threads = len(os.sched_getaffinity(0))
@@ -22,9 +27,11 @@ elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
 
-def run_burn_in(hypergraphs_folder, dataset, filepath):
+def run_burn_in(hypergraphs_folder, dataset, filepath, simple):
     LOCK_FILE = filepath + ".lock"
     H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
+    if simple:
+        H.merge_duplicate_edges()
     print("Loaded hypergraph!", flush=True)
     b = burn_in(H)
     print("Burn-in calculated!", flush=True)
@@ -56,10 +63,9 @@ if run:
     if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
         H = xgi.load_xgi_data(dataset)
         xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
-
     filepath = f"{data_folder}/burn-in_sequences_{dataset}.txt"
     Parallel(n_jobs=num_threads, timeout=timeout)(
-        delayed(run_burn_in)(hypergraphs_folder, dataset, filepath)
+        delayed(run_burn_in)(hypergraphs_folder, dataset, filepath, simple)
         for _ in range(remaining_realizations)
     )
     os.remove(filepath + ".lock")
