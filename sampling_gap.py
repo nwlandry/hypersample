@@ -10,7 +10,7 @@ from hypersample import *
 if __name__ == "__main__":
     timeout = 99999
     hypergraphs_folder = "data/hypergraphs"
-    regenerate = True
+    regenerate = False
 
     dataset = argv[1]
     simple = argv[2].lower() == "true"
