@@ -28,7 +28,7 @@ if platform == "linux" or platform == "linux2":
 elif platform == "darwin" or platform == "win32":
     num_threads = os.cpu_count()
 
-filename = f"sampling-gap_{dataset}.json"
+filename = f"sampling_gap_{dataset}.txt"
 
 
 def run_burn_in(hypergraphs_folder, dataset, filepath, gap, simple):
@@ -60,7 +60,7 @@ if filename not in os.listdir(sampling_gap_folder):
     print("No sampling gap to use in the burn-in calculation!")
 
 else:
-    gap = np.loadtxt(os.join(sampling_gap_folder, filename))
+    gap = np.loadtxt(join(sampling_gap_folder, filename))
 
     os.makedirs(data_folder, exist_ok=True)
     if f"burn-in_sequences_{dataset}.txt" not in os.listdir(data_folder) or regenerate:

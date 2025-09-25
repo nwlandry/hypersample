@@ -354,7 +354,7 @@ def burn_in(
     if heuristic:
         burnin_steps = 10 * H.num_edges
 
-    if a is not None and track_assortativity:
+    if a is None and track_assortativity:
         a = Assortativity(H)
         a_list = [a.get()]
 
@@ -375,9 +375,10 @@ def burn_in(
     if a is None:
         a = Assortativity(H)
 
-    print("Sampling gap is unknown. Using heuristic.")
     if gap is None:
         gap = sampling_gap(H, heuristic=True)
+
+    gap = int(gap)
 
     if track_assortativity:
         a_list = [a.get()]
