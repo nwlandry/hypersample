@@ -61,40 +61,42 @@ def sample(
     if gap is None:
         if nsamples > 1:
             gap = sampling_gap(H, heuristic=heuristic)
-    elif gap < 0:
-        raise ValueError("Sampling gap must be non-negative.")
+    elif gap < 1:
+        raise ValueError("Sampling gap must be positive.")
+
+    if burnin_steps is None:
+        burnin_steps = burn_in(H, heuristic=heuristic)
 
     if track_assortativity:
         a = Assortativity(H)
-        a_list = burn_in(
-            H,
-            a=a,
-            burnin_steps=burnin_steps,
-            heuristic=heuristic,
-            track_assortativity=True,
-        )[1]
-    else:
-        burn_in(H, burnin_steps=burnin_steps, heuristic=heuristic)
+        a_list = [a.get()]
 
-    if nsamples == 1:
-        return H
-    else:
-        H_list = [H]
-        for _n in range(nsamples - 1):
-            for _g in range(gap):
-                e_id1, e_id2 = random.sample(edge_ids, 2)
-                if track_assortativity:
-                    _shuffle(H, e_id1, e_id2, a)
-                    a_list.append(a.get())
-                else:
-                    H.random_edge_shuffle(e_id1, e_id2)
+    H_list = []
+    H = H.copy()
+    for _i in range(burnin_steps):
+        e_id1, e_id2 = random.sample(edge_ids, 2)
+        if track_assortativity:
+            _shuffle(H, e_id1, e_id2, a)
+            a_list.append(a.get())
+        else:
+            H.random_edge_shuffle(e_id1, e_id2)
+    H_list.append(H.copy())
 
-            H_list.append(H.copy())
+    for _n in range(nsamples - 1):
+        for _g in range(gap):
+            e_id1, e_id2 = random.sample(edge_ids, 2)
+            if track_assortativity:
+                _shuffle(H, e_id1, e_id2, a)
+                a_list.append(a.get())
+            else:
+                H.random_edge_shuffle(e_id1, e_id2)
+
+        H_list.append(H.copy())
 
     if track_assortativity:
-        return H_list, a_list
+        return H_list if len(H_list) > 1 else H_list[0], a_list
     else:
-        return H_list
+        return H_list if len(H_list) > 1 else H_list[0]
 
 
 # ----- Sampling gap estimation -----
@@ -160,7 +162,7 @@ def sampling_gap(
     edge_ids = list(H.edges)
 
     if heuristic:
-        return 2 * num_edges
+        return 15 * num_edges
 
     # Prepare assortativity object
     assortativity = a if a is not None else Assortativity(H)
@@ -171,9 +173,11 @@ def sampling_gap(
 
     # Perform burn-in
     if burnin_steps is None:
-        burnin_steps = 100 * num_edges
+        burnin_steps = 1000 * num_edges
 
-    burn_in(H, burnin_steps=burnin_steps)
+    for _i in range(burnin_steps):
+        e_id1, e_id2 = random.sample(edge_ids, 2)
+        H.random_edge_shuffle(e_id1, e_id2)
 
     if verbose:
         print("Burn-in complete!", flush=True)
@@ -262,7 +266,7 @@ def sampling_gap_parallel(
     edge_ids = list(H.edges)
 
     if heuristic:
-        return 2 * num_edges
+        return 15 * num_edges
 
     # Prepare assortativity object
     assortativity = a if a is not None else Assortativity(H)
@@ -275,7 +279,9 @@ def sampling_gap_parallel(
     if burnin_steps is None:
         burnin_steps = 100 * num_edges
 
-    burn_in(H, burnin_steps=burnin_steps)
+    for _i in range(burnin_steps):
+        e_id1, e_id2 = random.sample(edge_ids, 2)
+        H.random_edge_shuffle(e_id1, e_id2)
 
     if verbose:
         print("Burn-in complete!", flush=True)
@@ -317,7 +323,6 @@ def sampling_gap_parallel(
 def burn_in(
     H,
     a=None,
-    burnin_steps=None,
     gap=None,
     max_iter=1000,
     heuristic=False,
@@ -350,39 +355,33 @@ def burn_in(
         If the burn-in process fails to converge after `max_iter` iterations.
         If the sampling gap is unknown and a guess is not provided.
     """
-    edge_ids = list(H.edges)
     if heuristic:
-        burnin_steps = 10 * H.num_edges
+        return 30 * H.num_edges
 
-    if a is None and track_assortativity:
-        a = Assortativity(H)
-        a_list = [a.get()]
+    else:
+        edge_ids = list(H.edges)
+        if a is None:
+            a = Assortativity(H)
 
-    if burnin_steps is not None and burnin_steps >= 0:
-        e_id1, e_id2 = random.sample(edge_ids, 2)
-        for _ in range(burnin_steps):
-            if track_assortativity:
-                _shuffle(H, e_id1, e_id2, a)
-                a_list.append(a.get())
-            else:
-                H.random_edge_shuffle(e_id1, e_id2)
+        if gap is None:
+            gap = sampling_gap(H, heuristic=True)
 
-        if track_assortativity:
-            return burnin_steps, a_list
-        else:
-            return burnin_steps
+        gap = int(gap)
 
-    if a is None:
-        a = Assortativity(H)
+        return _exhaustive_burn_in(
+            H.copy(),
+            edge_ids,
+            a=a,
+            max_iter=max_iter,
+            gap=gap,
+            p=p,
+        )
 
-    if gap is None:
-        gap = sampling_gap(H, heuristic=True)
 
-    gap = int(gap)
+# ----- Helper functions -----
 
-    if track_assortativity:
-        a_list = [a.get()]
 
+def _exhaustive_burn_in(H, edge_ids, a=None, max_iter=1000, gap=100, p=0.05):
     burnin_steps = 0
     for _ in range(max_iter):
         test_rho = np.zeros(gap)
@@ -392,21 +391,10 @@ def burn_in(
             test_rho[i] = a.get()
             burnin_steps += 1
 
-        if track_assortativity:
-            a_list.extend(test_rho.tolist())
-
         result = DFGLS(test_rho, trend="c", lags=0)
+
         if result.pvalue < p:  # Reject non-stationarity
-            if track_assortativity:
-                return burnin_steps, a_list
-            else:
-                return burnin_steps
-
-    # warn user that max_iter was reached
-    warn("Burn-in did not converge. Consider increasing guess_gap or max_iter.")
-
-
-# ----- Helper functions -----
+            return burnin_steps
 
 
 def _shuffle(H: xgi.Hypergraph, e_id1, e_id2, a: Assortativity) -> None:

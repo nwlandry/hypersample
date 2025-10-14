@@ -42,11 +42,12 @@ def run_burn_in(hypergraphs_folder, dataset, filepath, gap, simple):
     H = bipartite_havel_hakimi(d, s)
 
     print("Loaded hypergraph!", flush=True)
-    b, a = burn_in(H, gap=gap, track_assortativity=True)
+    b = burn_in(H, gap=gap, track_assortativity=True)
+    _, a = sample(H, nsamples=1, burnin_steps=b, gap=gap, track_assortativity=True)
     a_heuristic = a[-1]
     num_edges = H.num_edges
     if b < 1000 * num_edges:
-        _, a = burn_in(H, burnin_steps=1000 * num_edges - b, track_assortativity=True)
+        _, a = sample(H, burnin_steps=1000 * num_edges, track_assortativity=True)
 
     a_true = a[-1]
     print("Burn-in calculated!", flush=True)
