@@ -101,7 +101,7 @@ def KS_statistic(seq, p):
 
     Parameters:
     seq (list): Sequence of observed values.
-    p (list): Probability distribution.
+    p (1d ndarray): Probability distribution.
 
     Returns:
     float: KS statistic.
