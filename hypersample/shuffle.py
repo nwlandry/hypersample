@@ -54,7 +54,10 @@ def sample(
     ValueError
         If sampling gap provided is negative or nsamples is less than 1.
     """
+    H_list = []
+    H = H.copy()
     edge_ids = list(H.edges)
+
     if nsamples < 1:
         raise ValueError("Number of samples must be positive.")
 
@@ -71,8 +74,6 @@ def sample(
         a = Assortativity(H)
         a_list = [a.get()]
 
-    H_list = []
-    H = H.copy()
     for _i in range(burnin_steps):
         e_id1, e_id2 = random.sample(edge_ids, 2)
         if track_assortativity:
@@ -326,7 +327,6 @@ def burn_in(
     gap=None,
     max_iter=1000,
     heuristic=False,
-    track_assortativity=False,
     p=0.05,
 ):
     """Burn-in a hypergraph.
