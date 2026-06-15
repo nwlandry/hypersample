@@ -378,11 +378,13 @@ def burn_in(
 # ----- Helper functions -----
 
 
-def _exhaustive_burn_in(H, a=None, gap=100, max_iter=100, p=0.05, track_assortativity=False):
+def _exhaustive_burn_in(
+    H, a=None, gap=100, max_iter=100, p=0.05, track_assortativity=False
+):
     edge_ids = list(H.edges)
     if a is None:
         a = Assortativity(H)
-    
+
     if track_assortativity:
         a_t = [a.get()]
 
@@ -396,7 +398,7 @@ def _exhaustive_burn_in(H, a=None, gap=100, max_iter=100, p=0.05, track_assortat
             test_rho[i] = a.get()
             if track_assortativity:
                 a_t.append(a.get())
-        
+
         burnin_steps += gap
 
         result = DFGLS(test_rho, trend="c", lags=0)
@@ -405,7 +407,7 @@ def _exhaustive_burn_in(H, a=None, gap=100, max_iter=100, p=0.05, track_assortat
             break
     else:
         print("Didn't converge :(")
-    
+
     if track_assortativity:
         return burnin_steps, a_t
     else:

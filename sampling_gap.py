@@ -7,7 +7,6 @@ import xgi
 
 from hypersample import *
 
-
 hypergraphs_folder = "data/hypergraphs"
 regenerate = False
 
@@ -15,9 +14,9 @@ dataset = argv[1]
 simple = argv[2].lower() == "true"
 
 if simple:
-    data_folder = "data/sampling_gap_simple"
+    data_folder = "data/sampling-gap-simple"
 else:
-    data_folder = "data/sampling_gap"
+    data_folder = "data/sampling-gap"
 
 filepath = join(data_folder, f"sampling_gap_{dataset}.txt")
 incremental_filepath = join(data_folder, f"incremental_sampling_gap_{dataset}.txt")
@@ -41,9 +40,7 @@ if run:
     else:
         gap_estimate = 0
 
-    print(
-        f"The starting estimate of the sampling gap is {gap_estimate}", flush=True
-    )
+    print(f"The starting estimate of the sampling gap is {gap_estimate}", flush=True)
 
     if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
         H = xgi.load_xgi_data(dataset)

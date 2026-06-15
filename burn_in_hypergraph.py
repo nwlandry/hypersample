@@ -86,21 +86,15 @@ def main():
     gap = np.loadtxt(join(sampling_gap_folder, filename))
 
     os.makedirs(data_folder, exist_ok=True)
-    filepath = f"{data_folder}/burn-in_hypergraph_{dataset}.txt"
+    filepath = f"{data_folder}/burn_in_hypergraph_{dataset}.txt"
 
-    # Determine remaining realizations
     if regenerate:
-        with open(filepath, "a") as f:
-            f.truncate(0)
-        remaining_realizations = realizations
-
-    elif not os.path.exists(filepath):
-        remaining_realizations = realizations
-
+        open(filepath, "w").close()
+        completed = 0
     else:
-        with open(filepath) as f:
-            completed = len(f.readlines())
-        remaining_realizations = max(0, realizations - completed)
+        completed = sum(1 for _ in open(filepath)) if os.path.exists(filepath) else 0
+
+    remaining_realizations = max(0, realizations - completed)
 
     if remaining_realizations == 0:
         print("All realizations already completed.")
