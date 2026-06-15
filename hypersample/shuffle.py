@@ -360,7 +360,6 @@ def burn_in(
         return 30 * H.num_edges
 
     else:
-        edge_ids = list(H.edges)
         if a is None:
             a = Assortativity(H)
 
@@ -371,7 +370,6 @@ def burn_in(
 
         return _exhaustive_burn_in(
             H.copy(),
-            edge_ids,
             a=a,
             max_iter=max_iter,
             gap=gap,
@@ -383,7 +381,8 @@ def burn_in(
 # ----- Helper functions -----
 
 
-def _exhaustive_burn_in(H, edge_ids, a=None, max_iter=1000, gap=100, p=0.05, track_assortativity=False):
+def _exhaustive_burn_in(H, a=None, max_iter=1000, gap=100, p=0.05, track_assortativity=False):
+    edge_ids = list(H.edges)
     if not a:
         a = Assortativity(H)
     
