@@ -62,7 +62,6 @@ if run:
         verbose=True,
         T=500,
         C=10,
-        # num_threads=num_threads,
         gap_estimate=gap_estimate,
         incremental_filepath=incremental_filepath,
     )
