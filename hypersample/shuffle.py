@@ -380,7 +380,7 @@ def burn_in(
 
 def _exhaustive_burn_in(H, a=None, gap=100, max_iter=100, p=0.05, track_assortativity=False):
     edge_ids = list(H.edges)
-    if not a:
+    if a is None:
         a = Assortativity(H)
     
     if track_assortativity:
