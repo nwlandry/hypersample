@@ -384,7 +384,7 @@ def _exhaustive_burn_in(H, a=None, gap=100, max_iter=100, p=0.05, track_assortat
         a = Assortativity(H)
     
     if track_assortativity:
-        a_t = []
+        a_t = [a.get()]
 
     burnin_steps = 0
 
