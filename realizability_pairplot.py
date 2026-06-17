@@ -40,12 +40,10 @@ def get_realizability(i, j, k, d1, v1, d2, v2, N, fix_type):
     ssum = s.sum()
     f = abs(dsum - ssum) / max(dsum, ssum)
     d, s = match_degree_sums(d, s, fix_type=fix_type)
-    dd = compare_vector_to_distribution(d, dist(v1, d1), np.arange(2, N - 1))
-    sd = compare_vector_to_distribution(s, dist(v1, d1), np.arange(2, N - 1))
 
     r = gale_ryser(d, s)
     print((i, j, k), flush=True)
-    return i, j, k, r, f, dd, sd
+    return i, j, k, r, f
 
 
 def sample(n, x, kind):
@@ -148,10 +146,8 @@ for d1, p1 in dist_params.items():
             f_array[i, j, k] = f
             dd_array[i, j, k] = dd
             sd_array[i, j, k] = sd
-        realizable[f"({d1},{d2})"] = r_array.tolist()
-        fixes[f"({d1},{d2})"] = f_array.tolist()
-        degree_distances[f"({d1},{d2})"] = dd_array.tolist()
-        size_distances[f"({d1},{d2})"] = sd_array.tolist()
+        realizable[f"({d1},{d2})"] = r_array.mean(axis=2).tolist()
+        fixes[f"({d1},{d2})"] = f_array.mean(axis=2).tolist()
 
 data = {}
 data["n"] = N
@@ -160,8 +156,6 @@ data["n-var2"] = n_var2
 data["parameters"] = dist_params
 data["realizable"] = realizable
 data["fixes"] = fixes
-data["degree-distances"] = degree_distances
-data["size-distances"] = size_distances
 datastring = json.dumps(data, indent=2)
 
 with open(f"data/realizability_with_{fix_type}_fixes.json", "w") as file:
