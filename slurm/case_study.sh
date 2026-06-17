@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 #SBATCH --job-name=case-study               # Job name
-#SBATCH --array=0-19
+#SBATCH --array=0-10
 #SBATCH --output=logs/case-study/%a.out
 #SBATCH --mail-user=pchodrow@middlebury.edu    
 #SBATCH --mail-type=ALL                        
