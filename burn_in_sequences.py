@@ -12,7 +12,7 @@ from hypersample import *
 timeout = 99999
 hypergraphs_folder = "data/hypergraphs"
 realizations = 100
-regenerate = True
+regenerate = False
 
 dataset = argv[1]
 simple = argv[2].lower() == "true"
@@ -95,7 +95,7 @@ def main():
     gap = np.loadtxt(join(sampling_gap_folder, filename))
 
     os.makedirs(data_folder, exist_ok=True)
-    filepath = f"{data_folder}/burn-in_sequences_{dataset}.txt"
+    filepath = f"{data_folder}/burn_in_sequences_{dataset}.txt"
 
     if regenerate:
         open(filepath, "w").close()

@@ -12,7 +12,7 @@ from hypersample import *
 timeout = 99999
 hypergraphs_folder = "data/hypergraphs"
 realizations = 100
-regenerate = True
+regenerate = False
 
 dataset = argv[1]
 simple = argv[2].lower() == "true"
