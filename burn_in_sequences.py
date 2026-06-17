@@ -1,10 +1,11 @@
+import multiprocessing as mp
 import os
+import time
 from os.path import join
 from sys import argv, platform
 
+import numpy as np
 import xgi
-from filelock import FileLock
-from joblib import Parallel, delayed
 
 from hypersample import *
 
@@ -23,71 +24,135 @@ else:
     data_folder = "data/burn-in-sequences"
     sampling_gap_folder = "data/sampling-gap"
 
-if platform == "linux" or platform == "linux2":
+if platform in ["linux", "linux2"]:
     num_threads = len(os.sched_getaffinity(0))
-elif platform == "darwin" or platform == "win32":
+else:
     num_threads = os.cpu_count()
 
 filename = f"sampling_gap_{dataset}.txt"
 
 
-def run_burn_in(hypergraphs_folder, dataset, filepath, gap, simple):
-    LOCK_FILE = filepath + ".lock"
+# ---------------------------------------------------
+# Worker function
+# ---------------------------------------------------
+def run_burn_in(_):
     H = xgi.read_hif(join(hypergraphs_folder, f"{dataset}.json"))
+
     if simple:
         H.merge_duplicate_edges()
 
+    # Degree + size sequences
     d = H.nodes.degree.asnumpy()
     s = H.edges.size.asnumpy()
+
     H = bipartite_havel_hakimi(d, s)
 
     print("Loaded hypergraph!", flush=True)
-    b = burn_in(H, gap=gap, track_assortativity=True)
+
+    b = burn_in(H, gap=gap)
     _, a = sample(H, nsamples=1, burnin_steps=b, gap=gap, track_assortativity=True)
     a_heuristic = a[-1]
+
     num_edges = H.num_edges
-    if b < 1000 * num_edges:
-        _, a = sample(H, burnin_steps=1000 * num_edges, track_assortativity=True)
-
+    _, a = sample(H, burnin_steps=1000 * num_edges, track_assortativity=True)
     a_true = a[-1]
+
     print("Burn-in calculated!", flush=True)
-    with FileLock(LOCK_FILE):
-        with open(filepath, "a", encoding="utf-8") as f:
-            f.write(f"{b},{a_heuristic},{a_true}\n")
-    print("Saved to file!", flush=True)
+
+    return f"{b},{a_heuristic},{a_true}\n"
 
 
-if filename not in os.listdir(sampling_gap_folder):
-    print("No sampling gap to use in the burn-in calculation!")
+# ---------------------------------------------------
+# Dedicated writer process
+# ---------------------------------------------------
+def writer(queue, filepath):
+    with open(filepath, "a", buffering=1, encoding="utf-8") as f:
+        while True:
+            try:
+                item = queue.get(timeout=10)
+            except Exception:
+                continue
 
-else:
+            if item is None:
+                queue.task_done()
+                break
+
+            f.write(item)
+            f.flush()
+            queue.task_done()
+
+
+# ---------------------------------------------------
+# Main logic
+# ---------------------------------------------------
+def main():
+    global gap
+
+    if filename not in os.listdir(sampling_gap_folder):
+        print("No sampling gap to use in the burn-in calculation!")
+        return
+
     gap = np.loadtxt(join(sampling_gap_folder, filename))
 
     os.makedirs(data_folder, exist_ok=True)
-    if f"burn-in_sequences_{dataset}.txt" not in os.listdir(data_folder) or regenerate:
-        remaining_realizations = realizations
-        run = True
-    elif f"burn-in_sequences_{dataset}.txt" in os.listdir(data_folder):
-        with open(join(data_folder, f"burn-in_sequences_{dataset}.txt")) as f:
-            completed_realizations = len(f.readlines()) - 1
+    filepath = f"{data_folder}/burn_in_sequences_{dataset}.txt"
 
-        if completed_realizations < realizations:
-            remaining_realizations = realizations - completed_realizations
-            run = True
-        else:
-            run = False
-
+    if regenerate:
+        open(filepath, "w").close()
+        completed = 0
     else:
-        run = False
+        completed = sum(1 for _ in open(filepath)) if os.path.exists(filepath) else 0
 
+    remaining_realizations = max(0, realizations - completed)
+
+    if remaining_realizations == 0:
+        print("All realizations already completed.")
+        return
+
+    # Ensure hypergraph exists
     os.makedirs(hypergraphs_folder, exist_ok=True)
-    if run:
-        if not f"{dataset}.json" in os.listdir(hypergraphs_folder):
-            H = xgi.load_xgi_data(dataset)
-            xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
-        filepath = f"{data_folder}/burn-in_sequences_{dataset}.txt"
-        Parallel(n_jobs=num_threads, timeout=timeout)(
-            delayed(run_burn_in)(hypergraphs_folder, dataset, filepath, gap, simple)
-            for _ in range(remaining_realizations)
-        )
-        os.remove(filepath + ".lock")
+    if f"{dataset}.json" not in os.listdir(hypergraphs_folder):
+        H = xgi.load_xgi_data(dataset)
+        xgi.write_hif(H, join(hypergraphs_folder, f"{dataset}.json"))
+
+    print(f"Running {remaining_realizations} realizations...", flush=True)
+
+    # ---------------------------------------------------
+    # Queue + Writer
+    # ---------------------------------------------------
+    queue = mp.JoinableQueue(maxsize=(num_threads - 1) * 2)
+
+    writer_process = mp.Process(
+        target=writer,
+        args=(queue, filepath),
+    )
+    writer_process.start()
+
+    # ---------------------------------------------------
+    # Worker Pool
+    # ---------------------------------------------------
+    with mp.Pool(processes=num_threads - 1) as pool:
+        for result in pool.imap_unordered(
+            run_burn_in,
+            range(remaining_realizations),
+            chunksize=1,
+        ):
+            while True:
+                try:
+                    queue.put(result, timeout=5)
+                    break
+                except mp.queues.Full:
+                    time.sleep(0.5)
+
+    # ---------------------------------------------------
+    # Shutdown writer
+    # ---------------------------------------------------
+    queue.put(None)
+    queue.join()
+    writer_process.join()
+
+    print("✅ All burn-in sequence results written successfully.")
+
+
+if __name__ == "__main__":
+    main()

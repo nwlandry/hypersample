@@ -54,7 +54,10 @@ def sample(
     ValueError
         If sampling gap provided is negative or nsamples is less than 1.
     """
+    H_list = []
+    H = H.copy()
     edge_ids = list(H.edges)
+
     if nsamples < 1:
         raise ValueError("Number of samples must be positive.")
 
@@ -69,15 +72,13 @@ def sample(
 
     if track_assortativity:
         a = Assortativity(H)
-        a_list = [a.get()]
+        a_t = [a.get()]
 
-    H_list = []
-    H = H.copy()
     for _i in range(burnin_steps):
         e_id1, e_id2 = random.sample(edge_ids, 2)
         if track_assortativity:
             _shuffle(H, e_id1, e_id2, a)
-            a_list.append(a.get())
+            a_t.append(a.get())
         else:
             H.random_edge_shuffle(e_id1, e_id2)
     H_list.append(H.copy())
@@ -87,14 +88,14 @@ def sample(
             e_id1, e_id2 = random.sample(edge_ids, 2)
             if track_assortativity:
                 _shuffle(H, e_id1, e_id2, a)
-                a_list.append(a.get())
+                a_t.append(a.get())
             else:
                 H.random_edge_shuffle(e_id1, e_id2)
 
         H_list.append(H.copy())
 
     if track_assortativity:
-        return H_list if len(H_list) > 1 else H_list[0], a_list
+        return H_list if len(H_list) > 1 else H_list[0], a_t
     else:
         return H_list if len(H_list) > 1 else H_list[0]
 
@@ -326,8 +327,8 @@ def burn_in(
     gap=None,
     max_iter=1000,
     heuristic=False,
-    track_assortativity=False,
     p=0.05,
+    track_assortativity=False,
 ):
     """Burn-in a hypergraph.
 
@@ -359,10 +360,6 @@ def burn_in(
         return 30 * H.num_edges
 
     else:
-        edge_ids = list(H.edges)
-        if a is None:
-            a = Assortativity(H)
-
         if gap is None:
             gap = sampling_gap(H, heuristic=True)
 
@@ -370,31 +367,51 @@ def burn_in(
 
         return _exhaustive_burn_in(
             H.copy(),
-            edge_ids,
             a=a,
-            max_iter=max_iter,
             gap=gap,
+            max_iter=max_iter,
             p=p,
+            track_assortativity=track_assortativity,
         )
 
 
 # ----- Helper functions -----
 
 
-def _exhaustive_burn_in(H, edge_ids, a=None, max_iter=1000, gap=100, p=0.05):
+def _exhaustive_burn_in(
+    H, a=None, gap=100, max_iter=100, p=0.05, track_assortativity=False
+):
+    edge_ids = list(H.edges)
+    if a is None:
+        a = Assortativity(H)
+
+    if track_assortativity:
+        a_t = [a.get()]
+
     burnin_steps = 0
+
     for _ in range(max_iter):
         test_rho = np.zeros(gap)
-        e_id1, e_id2 = random.sample(edge_ids, 2)
         for i in range(gap):
+            e_id1, e_id2 = random.sample(edge_ids, 2)
             _shuffle(H, e_id1, e_id2, a)
             test_rho[i] = a.get()
-            burnin_steps += 1
+            if track_assortativity:
+                a_t.append(a.get())
+
+        burnin_steps += gap
 
         result = DFGLS(test_rho, trend="c", lags=0)
 
         if result.pvalue < p:  # Reject non-stationarity
-            return burnin_steps
+            break
+    else:
+        print("Didn't converge :(")
+
+    if track_assortativity:
+        return burnin_steps, a_t
+    else:
+        return burnin_steps
 
 
 def _shuffle(H: xgi.Hypergraph, e_id1, e_id2, a: Assortativity) -> None:
