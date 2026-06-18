@@ -28,6 +28,6 @@ def set_fonts(extra_params={}):
 
 dark_grey = "#333333"
 
-palette = ["#3e505b", "#E8B555", "#E5DADA", "#9BC1C6", "mediumseagreen", "mediumpurple", "indianred"]
+palette = ["#3e505b", "#edad94", "#E5DADA", "#9BC1C6", "mediumseagreen", "mediumpurple", "indianred"]
 
 shapes = ["o", "s", "^", "D", "P", "X", "*"]
