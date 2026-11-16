@@ -88,7 +88,7 @@ if __name__ == "__main__":
                     D = {i: d[i] for i in range(n_nodes)}
                     K = {j: k[j] for j in range(m_edges)}
 
-                    Hcl = xgi.generators.chung_lu_hypergraph(D, K)
+                    Hcl = xgi.chung_lu_hypergraph(D, K)
                     d_cl = Hcl.nodes.degree.asnumpy()
                     k_cl = Hcl.edges.size.asnumpy()
 
@@ -122,7 +122,10 @@ if __name__ == "__main__":
                         
                         TV_degree = utils.TV_distance(d_seq, node_p)
                         TV_edge   = utils.TV_distance(k_seq, edge_p)
-                        
+
+                        utils.configuration_model_expansion_eigenvalue_sampler(d, k)
+                        utils.chung_lu_model_expansion_eigenvalue_sampler(d, k)
+                        utils.mean_field_uncorrelated_expansion_eigenvalue()
                         # replace these with something more interesting
                         mean_excess_degree = utils.mean_excess_degree(d_seq)
                         theoretical_excess_degree = utils.theoretical_excess_degree(node_p)

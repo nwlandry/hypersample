@@ -16,7 +16,6 @@ def hypergraph_configuration_model(d, s=None, nsamples=1, burnin_steps=None, gap
         and isinstance(s, (list, dict, np.ndarray))
     ):
         H = bipartite_havel_hakimi(d, s)
-        argtype = "sequences"
     else:
         raise TypeError("Invalid input arguments!")
 

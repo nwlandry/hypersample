@@ -166,8 +166,8 @@ def expansion_eigenvalue(H):
     Nick says it's ok!!
     """
     M = adjacency_matrix(H, weighted = True)
-    v, E = eigs(M)
-    return np.real(v).max()
+    V, _ = eigs(M)
+    return np.real(V).max()
 
 def degree_size_correlation_matrix(H): 
     """
@@ -176,8 +176,8 @@ def degree_size_correlation_matrix(H):
     bottom of Page 32 in Landry + Restrepo
     """
     n = len(H.nodes)
-    edge_sizes = np.unique([len(e) for e in  H.edges.members()])
-    inverse_size_mapper = {edge_sizes[i] : i for i in range(len(edge_sizes))}
+    edge_sizes = H.edges.size.unique()
+    inverse_size_mapper = dict(zip(edge_sizes, range(len(edge_sizes))))
     
     KK = np.zeros((len(edge_sizes), len(edge_sizes)))
     k  = np.zeros(len(edge_sizes))
@@ -198,7 +198,7 @@ def degree_size_correlation_matrix(H):
 
 def mean_field_uncorrelated_expansion_eigenvalue(H):
     M = degree_size_correlation_matrix(H)
-    v, E = eigs(M)
+    v, _ = eigs(M)
     return np.real(v).max()
 
 
@@ -250,21 +250,36 @@ def theoretical_excess_degree(p):
     return (second_moment - mean_degree) / mean_degree
     
     
-def expansion_eigenvalue_sampler(d, k, num_samples): 
-    n_nodes_realized = len(d)
+def configuration_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
     m_edges_realized = len(k)
-
-    # make hypergraph
-    H = bipartite_havel_hakimi(d, k)
 
     # heuristics for burn-in and sampling gap
     burn_in = 100*m_edges_realized
     sampling_gap = 30*m_edges_realized
     print(f"burn-in: {burn_in}, sampling gap: {sampling_gap}")
-    H_= sample(H, nsamples=1, burnin_steps=burn_in, gap=sampling_gap)
+    Hlist = hypergraph_configuration_model(d, k, nsamples=num_samples, burnin_steps=burn_in, gap=sampling_gap)
     eigs = np.zeros(num_samples)
-    for i in range(num_samples):
-        H_ = sample(H_, nsamples=2, burnin_steps=0, gap=sampling_gap)[-1]
+    for i, H_ in enumerate(Hlist):
         eigs[i] = expansion_eigenvalue(H_)
     return eigs
+
+
+def chung_lu_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
+    if isinstance(d, xgi.Hypergraph):
+        k = d.edges.size.asdict()
+        d = d.nodes.degree.asdict()
+    elif (
+        isinstance(d, (list, dict, np.ndarray))
+        and k is not None
+        and isinstance(k, (list, dict, np.ndarray))
+    ):
+        d = d.copy()
+        k = k.copy()
+    else:
+        raise TypeError("Invalid input arguments!")
     
+    eigs = np.zeros(num_samples)
+    for i in range(num_samples):
+        H_ = xgi.chung_lu_hypergraph(d, k)
+        eigs[i] = expansion_eigenvalue(H_)
+    return eigs
