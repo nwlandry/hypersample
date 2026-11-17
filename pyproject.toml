@@ -44,8 +44,8 @@ classifiers = [
 dependencies = [
     "numpy>=1.20",
     "scipy>=1.8",
-    "arch",
-    "xgi>0.8",
+    "arch>=9.0.0",
+    "xgi>=1.0.0",
 ]
 
 [tool.setuptools.packages.find]

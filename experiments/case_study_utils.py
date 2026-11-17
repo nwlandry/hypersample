@@ -161,7 +161,7 @@ def rejection_sample_sequences(n_nodes, node_p, edge_p, max_attempts=int(1e3)):
         
     return d, k, status
     
-def expansion_eigenvalue(H): 
+def expansion_eigenvalue(H):
     """
     Nick says it's ok!!
     """
@@ -169,7 +169,7 @@ def expansion_eigenvalue(H):
     V, _ = eigs(M)
     return np.real(V).max()
 
-def degree_size_correlation_matrix(H): 
+def degree_size_correlation_matrix(H):
     """
     unweighted version for now
     probably bugged
