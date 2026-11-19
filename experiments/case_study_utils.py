@@ -1,10 +1,11 @@
 import numpy as np 
 from scipy.special import loggamma
 from xgi.linalg import adjacency_matrix
+from itertools import product
 from scipy.sparse.linalg import eigs
 import warnings 
 from hypersample import *
-
+from xgi import Hypergraph
 
 
 
@@ -67,16 +68,6 @@ def uniform_distribution(center=10, width=2):
     x = np.arange(center - width, center + width + 1)
     probs = np.ones(len(x)) / len(x)  # Uniform distribution
     return probs
-
-
-# def log_likelihood(seq, p, normalize = True):
-#     """
-#     Compute the log likelihood of a sequence given a probability distribution under an iid assumption.
-#     """
-#     LL = np.sum(np.log(p[seq]))
-#     if normalize:
-#         LL = LL / len(seq)
-#     return LL
 
 
 def mean(p):
@@ -160,8 +151,9 @@ def rejection_sample_sequences(n_nodes, node_p, edge_p, max_attempts=int(1e3)):
         status = "rejection_sample_failed"
         
     return d, k, status
-    
-def expansion_eigenvalue(H):
+
+
+def empirical_expansion_eigenvalue(H):
     """
     Nick says it's ok!!
     """
@@ -169,37 +161,70 @@ def expansion_eigenvalue(H):
     V, _ = eigs(M)
     return np.real(V).max()
 
-def degree_size_correlation_matrix(H):
-    """
-    unweighted version for now
-    probably bugged
-    bottom of Page 32 in Landry + Restrepo
-    """
-    n = len(H.nodes)
-    edge_sizes = H.edges.size.unique()
-    inverse_size_mapper = dict(zip(edge_sizes, range(len(edge_sizes))))
-    
-    KK = np.zeros((len(edge_sizes), len(edge_sizes)))
-    k  = np.zeros(len(edge_sizes))
-    for v in H.nodes: 
-        all_edge_ids = H.nodes.memberships(v)
-        neighbor_sizes = [len(H.edges.members(e)) for e in all_edge_ids]
-        s, counts = np.unique(neighbor_sizes, return_counts = True)
-        for i in range(len(s)): 
-            k[inverse_size_mapper[s[i]]] += counts[i]
-            for j in range(len(s)): 
-                KK[inverse_size_mapper[s[i]],inverse_size_mapper[s[j]]] += counts[i]*counts[j]
-    
-    KK /= n
-    k /= n
-    
-    # return k
-    return ((edge_sizes - 1)/k)[:,None]*KK
+def degree_size_correlation_matrix_from_distributions(p_degree, p_size):
+    s_max = len(p_size) - 1
 
-def mean_field_uncorrelated_expansion_eigenvalue(H):
-    M = degree_size_correlation_matrix(H)
-    v, _ = eigs(M)
-    return np.real(v).max()
+    K = np.zeros((s_max, s_max))
+
+    d1 = (p_degree*np.arange(len(p_degree))).sum()
+    d2 = (p_degree*np.arange(len(p_degree))**2).sum()
+    s1 = (p_size*np.arange(len(p_size))).sum()
+    
+    for i, j in product(range(1, s_max), range(1, s_max)):
+        # i and j are edge sizes
+        # these are the probabilities that a random stub is attached to an edge of size i or j, respectively
+        # The expected number of edges of size i that a node is connected to is the number of stubs the node has
+        # times the probability of connecting to an edge of size i: stubs of size i/total stubs 
+        # stubs of size i = p_i * i * M /  sum p_i * i * M = p_i * i / sum p_i * i
+        d1_i = d1 * i * p_size[i] / s1
+        d2_i = d2 * (i * p_size[i] / s1) ** 2
+        d_ij = d2 * (i * p_size[i] / s1) * (j * p_size[j] / s1)
+        
+        # here, the term (beta*d1 - d2)/(beta - 1) appears as a correction from using a multi hypergeometric distribution to approximate the joint distribution of where the stubs of a random node are attached. 
+        if d1_i == 0 or np.isnan(d1_i):
+            didj = 0
+        else:
+            if i == j:
+                didj = d2_i / d1_i
+            else:
+                didj = d_ij / d1_i
+
+        
+        K[i, j] = (i - 1) * didj
+
+    return K
+
+
+def hypergraph_to_order_degrees(H):
+    order_degrees = {}
+    for s in xgi.unique_edge_sizes(H):
+        SH = xgi.subhypergraph(H, edges=H.edges.filterby("size", s), keep_isolates=True)
+        order_degrees[s] = SH.nodes.degree.asnumpy()
+    return order_degrees
+
+def degree_size_correlation_matrix_from_hypergraph(H):
+    order_degrees = hypergraph_to_order_degrees(H)
+    max_order = max(order_degrees.keys())
+    K = np.zeros((max_order + 1, max_order + 1))
+    for i, j in product(range(1, max_order + 1), repeat=2):
+        if i in order_degrees and j in order_degrees:
+            d_i = order_degrees[i]
+            d_j = order_degrees[j]
+            if len(d_i) > 0 and len(d_j) > 0:
+                didj = np.mean(d_i * d_j) / np.mean(d_i)
+                K[i, j] = (i - 1) * didj
+    return K
+
+
+def mean_field_uncorrelated_expansion_eigenvalue(p_degree, p_size=None):
+    if isinstance(p_degree, Hypergraph):
+        M = degree_size_correlation_matrix_from_hypergraph(H)
+        v, _ = eigs(M)
+        return np.real(v).max()
+    elif isinstance(p_degree, np.array) and p_size and isinstance(p_size, np.array):
+        M = degree_size_correlation_matrix_from_distributions(p_degree, p_size)
+        v, _ = eigs(M)
+        return np.real(v).max()
 
 
 # new sampling: one is deterministically sampled with the quantile function with a fixed number of samples
