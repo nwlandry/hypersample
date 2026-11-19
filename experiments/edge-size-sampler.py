@@ -246,11 +246,13 @@ if __name__ == "__main__":
     for ax in [ax[1, 1], ax[0, 2], ax[0, 3], ax[1, 3]]:
         ax.loglog()
 
-    fig.suptitle(f"""
+    fig.suptitle(
+        f"""
         Fixing experiments (no MCMC)
         Poisson means:  nodes {mu_d:.0f}, edges {mu_k:.0f}
         Power law exponents: nodes {gamma_d:.1f}, edges {gamma_k:.1f}
-        """)
+        """
+    )
     plt.tight_layout()
 
     plt.savefig("figures/mcmc-experiments/comparisons.png")

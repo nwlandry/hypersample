@@ -1,12 +1,13 @@
-import numpy as np 
-from scipy.special import loggamma
-from xgi.linalg import adjacency_matrix
+import warnings
 from itertools import product
-from scipy.sparse.linalg import eigs
-import warnings 
-from hypersample import *
-from xgi import Hypergraph
 
+import numpy as np
+from scipy.sparse.linalg import eigs
+from scipy.special import loggamma
+from xgi import Hypergraph
+from xgi.linalg import adjacency_matrix
+
+from hypersample import *
 
 
 def discrete_power_law_distribution(alpha, x_min=5, x_max=1000):
@@ -91,7 +92,8 @@ def log_binned_histogram(d, interval=5, num_bins=20):
     hist = hist / binwidths
     p = hist / hist.sum()
     return bins[:-1], p
-    
+
+
 def KS_statistic(seq, p):
     """
     Compute the KS statistic for a sequence given a probability distribution.
@@ -115,72 +117,100 @@ def KS_statistic(seq, p):
 
     return D
 
-def TV_distance(seq, p): 
-    
+
+def TV_distance(seq, p):
+
     observed, _ = np.histogram(seq, bins=np.arange(len(p) + 1))
     observed = observed / observed.sum()
     expected = p
 
     cdf_observed = np.cumsum(observed)
     cdf_expected = np.cumsum(expected)
-    
+
     D = np.abs(cdf_observed - cdf_expected).sum()
     return D
-    
+
 
 def rejection_sample_sequences(n_nodes, node_p, edge_p, max_attempts=int(1e3)):
     """
     assumes that first arg to edge_dist is the mean edge size, as in the Poisson
     """
-    
+
     d = np.random.choice(np.arange(len(node_p)), n_nodes, p=node_p)  # sample
-    
+
     m_edges = int(d.sum() / mean(edge_p))
-    k = np.zeros(m_edges, dtype=int) 
-    
+    k = np.zeros(m_edges, dtype=int)
+
     # rejection sample from edge-size distribution until sums match or max attempts reached
     attempts = 0
-    
+
     while k.sum() != d.sum() and attempts < max_attempts:
         k = np.random.choice(len(edge_p), m_edges, p=edge_p)
         attempts += 1
-        
+
     if attempts < max_attempts:
         status = "ok"
-    else: 
+    else:
         status = "rejection_sample_failed"
-        
+
     return d, k, status
 
 
-def empirical_expansion_eigenvalue(H):
+def expansion_eigenvalue(H):
+    """Generates the expansion eigenvalue for a hypergraph, H.
+
+    Generates the weighted clique projection and then calculates
+    the largest eigenvalue of the adjacency matrix.
+
+    Parameters
+    ----------
+    H : Hypergraph
+        The hypergraph of interest
+
+    Returns
+    -------
+    Numpy float
+        The expansion eigenvalue.
     """
-    Nick says it's ok!!
-    """
-    M = adjacency_matrix(H, weighted = True)
+    M = adjacency_matrix(H, weighted=True)
     V, _ = eigs(M)
     return np.real(V).max()
 
+
 def degree_size_correlation_matrix_from_distributions(p_degree, p_size):
+    """This generates the degree correlation matrix, K, from degree/size distributions.
+
+    Parameters
+    ----------
+    p_degree : Numpy array
+        A PMF over the natural numbers for the degree distribution.
+    p_size : Numpy array
+        A PMF over the natural numbers for the size distribution
+
+    Returns
+    -------
+    Numpy 2D array
+        The degree correlation matrix.
+    """
     s_max = len(p_size) - 1
 
     K = np.zeros((s_max, s_max))
 
-    d1 = (p_degree*np.arange(len(p_degree))).sum()
-    d2 = (p_degree*np.arange(len(p_degree))**2).sum()
-    s1 = (p_size*np.arange(len(p_size))).sum()
-    
+    d1 = (p_degree * np.arange(len(p_degree))).sum()
+    d2 = (p_degree * np.arange(len(p_degree)) ** 2).sum()
+    s1 = (p_size * np.arange(len(p_size))).sum()
+
     for i, j in product(range(1, s_max), range(1, s_max)):
         # i and j are edge sizes
         # these are the probabilities that a random stub is attached to an edge of size i or j, respectively
         # The expected number of edges of size i that a node is connected to is the number of stubs the node has
-        # times the probability of connecting to an edge of size i: stubs of size i/total stubs 
+        # times the probability of connecting to an edge of size i: stubs of size i/total stubs
         # stubs of size i = p_i * i * M /  sum p_i * i * M = p_i * i / sum p_i * i
         d1_i = d1 * i * p_size[i] / s1
         d2_i = d2 * (i * p_size[i] / s1) ** 2
         d_ij = d2 * (i * p_size[i] / s1) * (j * p_size[j] / s1)
-        
-        # here, the term (beta*d1 - d2)/(beta - 1) appears as a correction from using a multi hypergeometric distribution to approximate the joint distribution of where the stubs of a random node are attached. 
+
+        # here, the term (beta*d1 - d2)/(beta - 1) appears as a correction from using a multi hypergeometric distribution to approximate the joint distribution of where the stubs of a random node are attached.
         if d1_i == 0 or np.isnan(d1_i):
             didj = 0
         else:
@@ -189,20 +219,26 @@ def degree_size_correlation_matrix_from_distributions(p_degree, p_size):
             else:
                 didj = d_ij / d1_i
 
-        
         K[i, j] = (i - 1) * didj
 
     return K
 
 
-def hypergraph_to_order_degrees(H):
-    order_degrees = {}
-    for s in xgi.unique_edge_sizes(H):
-        SH = xgi.subhypergraph(H, edges=H.edges.filterby("size", s), keep_isolates=True)
-        order_degrees[s] = SH.nodes.degree.asnumpy()
-    return order_degrees
-
 def degree_size_correlation_matrix_from_hypergraph(H):
+    """This function creates the degree correlation matrix from a hypergraph, H.
+
+    The hypergraph can be any hypergraph, not just the configuration model.
+
+    Parameters
+    ----------
+    H : Hypergraph
+        The hypergraph
+
+    Returns
+    -------
+    Numpy 2D array
+        The degree correlation matrix.
+    """
     order_degrees = hypergraph_to_order_degrees(H)
     max_order = max(order_degrees.keys())
     K = np.zeros((max_order + 1, max_order + 1))
@@ -216,29 +252,85 @@ def degree_size_correlation_matrix_from_hypergraph(H):
     return K
 
 
-def mean_field_uncorrelated_expansion_eigenvalue(p_degree, p_size=None):
+def hypergraph_to_order_degrees(H):
+    """This function splits up the degrees of a hypergraph by order.
+
+    The mth order degree is the number of edges of size m to which
+    a node belongs.
+
+    Parameters
+    ----------
+    H : Hypergraph
+        The hypergraph
+
+    Returns
+    -------
+    Numpy 2D array
+        The keys are the sizes, and the values are 1D numpy arrays storing
+        the degree of every node (even zeros).
+    """
+    order_degrees = {}
+    for s in xgi.unique_edge_sizes(H):
+        SH = xgi.subhypergraph(H, edges=H.edges.filterby("size", s), keep_isolates=True)
+        order_degrees[s] = SH.nodes.degree.asnumpy()
+    return order_degrees
+
+
+def mean_field_configuration_model_expansion_eigenvalue(p_degree, p_size=None):
+    """This function calculates the expansion eigenvalues from the K matrix.
+
+    The K matrix is defined in Landry and Restrepo, Chaos 2022.
+
+    If a Hypergraph is input, the degree correlations are calculated from data
+    and if a pair of degree/size PMFs are input, the degree correlations are
+    calculated assuming the relationships in the paper.
+
+    Note that you can calculate the mean-field expansion eigenvalue for any
+    hypergraph, not just a configuration model hypergraph.
+
+    Parameters
+    ----------
+    p_degree : Numpy array or Hypergraph
+        If a numpy array, treats it like a PMF over the natural numbers
+        If a Hypergraph,
+    p_size : Numpy array, optional
+        If a numpy array, treats it like a PMF over the natural numbers,
+        by default None
+
+    Returns
+    -------
+    Numpy float
+        The expansion eigenvalue.
+    """
     if isinstance(p_degree, Hypergraph):
-        M = degree_size_correlation_matrix_from_hypergraph(H)
-        v, _ = eigs(M)
-        return np.real(v).max()
-    elif isinstance(p_degree, np.array) and p_size and isinstance(p_size, np.array):
+        M = degree_size_correlation_matrix_from_hypergraph(p_degree)
+    elif (
+        isinstance(p_degree, np.ndarray)
+        and p_size is not None
+        and isinstance(p_size, np.ndarray)
+    ):
         M = degree_size_correlation_matrix_from_distributions(p_degree, p_size)
-        v, _ = eigs(M)
-        return np.real(v).max()
+    else:
+        raise Exception("Invalid input args!")
+
+    v, _ = eigs(M)
+    return np.real(v).max()
 
 
 # new sampling: one is deterministically sampled with the quantile function with a fixed number of samples
 
-def sample_quantile(p, size): 
+
+def sample_quantile(p, size):
     cdf = np.cumsum(p)
     vals = np.arange(size) / size
     return np.searchsorted(cdf, vals)
+
 
 def rejection_sample(num_samples, num_stubs, p, max_attempts=int(1e3)):
     """
     Sample from a distribution p until we get a sample with the desired sum.
     """
-    
+
     # sum needs to have size equal to number of nodes
     # can we get this from num_stubs and p? No....
     attempts = 0
@@ -267,22 +359,25 @@ def mean_excess_degree(d):
         return 0
     return (second_moment - mean_degree) / mean_degree
 
-def theoretical_excess_degree(p): 
+
+def theoretical_excess_degree(p):
     mean_degree = np.sum(np.arange(len(p)) * p)
-    second_moment = np.sum(np.arange(len(p))**2 * p)
+    second_moment = np.sum(np.arange(len(p)) ** 2 * p)
     if mean_degree == 0:
         return 0
     return (second_moment - mean_degree) / mean_degree
-    
-    
+
+
 def configuration_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
     m_edges_realized = len(k)
 
     # heuristics for burn-in and sampling gap
-    burn_in = 100*m_edges_realized
-    sampling_gap = 30*m_edges_realized
+    burn_in = 100 * m_edges_realized
+    sampling_gap = 30 * m_edges_realized
     print(f"burn-in: {burn_in}, sampling gap: {sampling_gap}")
-    Hlist = hypergraph_configuration_model(d, k, nsamples=num_samples, burnin_steps=burn_in, gap=sampling_gap)
+    Hlist = hypergraph_configuration_model(
+        d, k, nsamples=num_samples, burnin_steps=burn_in, gap=sampling_gap
+    )
     eigs = np.zeros(num_samples)
     for i, H_ in enumerate(Hlist):
         eigs[i] = expansion_eigenvalue(H_)
@@ -302,7 +397,7 @@ def chung_lu_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
         k = k.copy()
     else:
         raise TypeError("Invalid input arguments!")
-    
+
     eigs = np.zeros(num_samples)
     for i in range(num_samples):
         H_ = xgi.chung_lu_hypergraph(d, k)
