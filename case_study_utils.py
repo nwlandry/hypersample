@@ -1,6 +1,5 @@
-import numpy as np 
+import numpy as np
 from scipy.special import loggamma
-
 
 
 def discrete_power_law_distribution(alpha, x_min=1, x_max=1000):
@@ -94,7 +93,8 @@ def log_binned_histogram(d, interval=5, num_bins=20):
     hist = hist / binwidths
     p = hist / hist.sum()
     return bins[:-1], p
-    
+
+
 def KS_statistic(seq, p):
     """
     Compute the KS statistic for a sequence given a probability distribution.
@@ -118,29 +118,27 @@ def KS_statistic(seq, p):
 
     return D
 
+
 def rejection_sample_sequences(n_nodes, node_p, edge_p, max_attempts=int(1e3)):
     """
     assumes that first arg to edge_dist is the mean edge size, as in the Poisson
     """
-    
+
     d = np.random.choice(np.arange(len(node_p)), n_nodes, p=node_p)  # sample
-    
+
     m_edges = int(d.sum() / mean(edge_p))
-    k = np.zeros(m_edges, dtype=int) 
-    
+    k = np.zeros(m_edges, dtype=int)
+
     # rejection sample from edge-size distribution until sums match or max attempts reached
     attempts = 0
-    
+
     while k.sum() != d.sum() and attempts < max_attempts:
         k = np.random.choice(len(edge_p), m_edges, p=edge_p)
         attempts += 1
-        
+
     if attempts < max_attempts:
         status = "ok"
-    else: 
+    else:
         status = "rejection_sample_failed"
-        
-    return d, k, status
-    
 
-   
+    return d, k, status
