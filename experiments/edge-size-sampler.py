@@ -1,10 +1,7 @@
-import os
 import random
-import time
 
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.optimize import root_scalar
 from scipy.special import zeta
 
 from hypersample.utilities import match_degree_sums

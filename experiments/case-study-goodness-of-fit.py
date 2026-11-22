@@ -1,11 +1,7 @@
-import importlib
-import math
 import sys
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import seaborn as sns
 import xgi
 
 import experiments.case_study_utils as utils
