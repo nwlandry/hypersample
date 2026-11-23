@@ -11,8 +11,8 @@ import matplotlib.pylab as pylab
 
 def set_fonts(extra_params={}):
     params = {
-        "font.family": "Serif",
-        # "font.sans-serif": ["Tahoma", "DejaVu Sans", "Lucida Grande", "Verdana"],
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Avenir"],
         "mathtext.fontset": "cm",
         "legend.fontsize": 12,
         "axes.labelsize": 12,
