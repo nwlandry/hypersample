@@ -13,7 +13,6 @@ import os
 # import .fig_settings as fs
 from hypersample import *
 
-
 # n_nodes = 1000
 # m_edges = 2000
 
@@ -22,7 +21,6 @@ from hypersample import *
 
 n_nodes = 1000
 # m_edges = 500
-
 
 
 gamma_list = np.linspace(1.0, 4.0, 16)
@@ -35,9 +33,9 @@ if __name__ == "__main__":
 
     args = sys.argv
 
-    job    = int(args[args.index("--job") + 1])
+    job = int(args[args.index("--job") + 1])
     k_reps = int(args[args.index("--reps") + 1])
-    
+
     DF = pd.DataFrame()
 
     # Create directory if it doesn't exist
@@ -138,17 +136,24 @@ if __name__ == "__main__":
 
                         TV_degree = utils.TV_distance(d_seq, node_p)
                         TV_edge = utils.TV_distance(k_seq, edge_p)
-                        
-                        
+
                         if name in ["unadjusted", "conjugate_fix_d", "conjugate_fix_k"]:
-                            try: 
-                                sampled_eigenvalue = np.mean(utils.configuration_model_expansion_eigenvalue_sampler(d_seq, k_seq, num_samples=1))
+                            try:
+                                sampled_eigenvalue = np.mean(
+                                    utils.configuration_model_expansion_eigenvalue_sampler(
+                                        d_seq, k_seq, num_samples=1
+                                    )
+                                )
                             except Exception as e:
                                 sampled_eigenvalue = np.nan
-                        
+
                         elif name in ["chung_lu", "chung_lu_no_zeros"]:
-                            sampled_eigenvalue = np.mean(utils.chung_lu_model_expansion_eigenvalue_sampler(d_seq, k_seq, num_samples=1))
-                        
+                            sampled_eigenvalue = np.mean(
+                                utils.chung_lu_model_expansion_eigenvalue_sampler(
+                                    d_seq, k_seq, num_samples=1
+                                )
+                            )
+
                         elif name in ["stub_matching"]:
                             eigs = np.zeros(1)
                             for i in range(1):
@@ -159,14 +164,18 @@ if __name__ == "__main__":
                                 H = xgi.Hypergraph()
                                 for e, nodes in edges.items():
                                     H.add_edge(nodes, id=e)
-                                    
+
                                 eigs[i] = utils.expansion_eigenvalue(H)
                             sampled_eigenvalue = np.mean(eigs)
                         else:
                             sampled_eigenvalue = np.nan
-                            
-                        theoretical_eigenvalue = utils.mean_field_configuration_model_expansion_eigenvalue(node_p, edge_p)
-                            
+
+                        theoretical_eigenvalue = (
+                            utils.mean_field_configuration_model_expansion_eigenvalue(
+                                node_p, edge_p
+                            )
+                        )
+
                         # replace these with something more interesting
                         mean_excess_degree = utils.mean_excess_degree(d_seq)
                         theoretical_excess_degree = utils.theoretical_excess_degree(
@@ -199,7 +208,9 @@ if __name__ == "__main__":
                         df = pd.DataFrame(df_dict, index=[0])
                         # DF = pd.concat([DF, df], ignore_index=True)
 
-                        mode = "a" if os.path.exists(f"{output_path}/{job}.csv") else "w"
+                        mode = (
+                            "a" if os.path.exists(f"{output_path}/{job}.csv") else "w"
+                        )
                         df.to_csv(
                             f"{output_path}/{job}.csv",
                             index=False,
