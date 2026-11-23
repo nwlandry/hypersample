@@ -206,7 +206,7 @@ def degree_size_correlation_matrix_from_distributions(p_degree, p_size):
         # The expected number of edges of size i that a node is connected to is the number of stubs the node has
         # times the probability of connecting to an edge of size i: stubs of size i/total stubs
         # stubs of size i = p_i * i * M /  sum p_i * i * M = p_i * i / sum p_i * i
-        d1_i = d1 * i * p_size[i] / s1
+        d1_i = d1 *  i * p_size[i] / s1
         d2_i = d2 * (i * p_size[i] / s1) ** 2
         d_ij = d2 * (i * p_size[i] / s1) * (j * p_size[j] / s1)
 
@@ -375,13 +375,15 @@ def configuration_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
     burn_in = 100 * m_edges_realized
     sampling_gap = 30 * m_edges_realized
     print(f"burn-in: {burn_in}, sampling gap: {sampling_gap}")
-    Hlist = hypergraph_configuration_model(
-        d, k, nsamples=num_samples, burnin_steps=burn_in, gap=sampling_gap
-    )
+    Hlist = [hypergraph_configuration_model(
+        d, k, nsamples=1, burnin_steps=burn_in, gap=sampling_gap
+    )]
+    
     eigs = np.zeros(num_samples)
-    for i, H_ in enumerate(Hlist):
+    for i, H_ in enumerate(Hlist):    
         eigs[i] = expansion_eigenvalue(H_)
     return eigs
+
 
 
 def chung_lu_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
@@ -398,8 +400,14 @@ def chung_lu_model_expansion_eigenvalue_sampler(d, k=None, num_samples=1):
     else:
         raise TypeError("Invalid input arguments!")
 
+    if isinstance(d, np.ndarray):
+        d = {i: d[i] for i in range(len(d))}
+    if isinstance(k, np.ndarray):
+        k = {j: k[j] for j in range(len(k))}
+    
+    
     eigs = np.zeros(num_samples)
     for i in range(num_samples):
-        H_ = xgi.chung_lu_hypergraph(d, k)
+        H_ = xgi.generators.chung_lu_hypergraph(d, k)
         eigs[i] = expansion_eigenvalue(H_)
     return eigs

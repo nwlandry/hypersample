@@ -17,24 +17,43 @@ import os
 # import .fig_settings as fs
 from hypersample import *
 
+
+# n_nodes = 1000
+# m_edges = 2000
+
+# gamma_list = np.linspace(1.0, 4.0, 101)
+# lambda_list = np.linspace(5, 20, 64)
+
+n_nodes = 1000
+# m_edges = 500
+
+
+
+gamma_list = np.linspace(1.0, 4.0, 16)
+# lambda_list = np.linspace(5, 20, 5)
+lambda_list = [5.0, 20.0, 15.0]
+
+rng = np.random.default_rng()
+
 if __name__ == "__main__":
 
     args = sys.argv
 
-    job = int(args[args.index("--job") + 1])
-
-    n_nodes = 1000
-    m_edges = 2000
+    job    = int(args[args.index("--job") + 1])
+    k_reps = int(args[args.index("--reps") + 1])
+    
     DF = pd.DataFrame()
 
     # Create directory if it doesn't exist
     output_path = "data/case-study/goodness-of-fit"
     os.makedirs(output_path, exist_ok=True)
 
-    for rep in range(10):
-        for quantile_sample in [True, False]:
-            for gamma in np.linspace(1.0, 4.0, 101):
-                for lambda_poisson in np.linspace(5, 20, 64):
+    for rep in range(k_reps):
+        for quantile_sample in rng.shuffle([True, False]):
+            rng.shuffle(gamma_list)
+            rng.shuffle(lambda_list)
+            for gamma in gamma_list:
+                for lambda_poisson in lambda_list:
 
                     df_dict = {
                         "job": job,
@@ -58,7 +77,7 @@ if __name__ == "__main__":
                     else:
                         d = np.random.choice(np.arange(len(node_p)), n_nodes, p=node_p)
                     target_m_edges = int(d.sum() / utils.mean(edge_p))
-                    k, status = utils.rejection_sample(
+                    k, status = utilswe.rejection_sample(
                         num_samples=target_m_edges,
                         num_stubs=d.sum(),
                         p=edge_p,
@@ -123,10 +142,35 @@ if __name__ == "__main__":
 
                         TV_degree = utils.TV_distance(d_seq, node_p)
                         TV_edge = utils.TV_distance(k_seq, edge_p)
-
-                        utils.configuration_model_expansion_eigenvalue_sampler(d, k)
-                        utils.chung_lu_model_expansion_eigenvalue_sampler(d, k)
-                        utils.mean_field_uncorrelated_expansion_eigenvalue()
+                        
+                        
+                        if name in ["unadjusted", "conjugate_fix_d", "conjugate_fix_k"]:
+                            try: 
+                                sampled_eigenvalue = np.mean(utils.configuration_model_expansion_eigenvalue_sampler(d_seq, k_seq, num_samples=1))
+                            except Exception as e:
+                                sampled_eigenvalue = np.nan
+                        
+                        elif name in ["chung_lu", "chung_lu_no_zeros"]:
+                            sampled_eigenvalue = np.mean(utils.chung_lu_model_expansion_eigenvalue_sampler(d_seq, k_seq, num_samples=1))
+                        
+                        elif name in ["stub_matching"]:
+                            eigs = np.zeros(1)
+                            for i in range(1):
+                                edges = stub_matching(d, k)
+                                for e, nodes in edges.items():
+                                    if len(nodes) != len(set(nodes)):
+                                        edges[e] = set(nodes)
+                                H = xgi.Hypergraph()
+                                for e, nodes in edges.items():
+                                    H.add_edge(nodes, id=e)
+                                    
+                                eigs[i] = utils.expansion_eigenvalue(H)
+                            sampled_eigenvalue = np.mean(eigs)
+                        else:
+                            sampled_eigenvalue = np.nan
+                            
+                        theoretical_eigenvalue = utils.mean_field_configuration_model_expansion_eigenvalue(node_p, edge_p)
+                            
                         # replace these with something more interesting
                         mean_excess_degree = utils.mean_excess_degree(d_seq)
                         theoretical_excess_degree = utils.theoretical_excess_degree(
@@ -142,6 +186,8 @@ if __name__ == "__main__":
                                 f"TV_edge": TV_edge,
                                 f"mean_excess_degree": mean_excess_degree,
                                 f"theoretical_excess_degree": theoretical_excess_degree,
+                                f"sampled_eigenvalue": sampled_eigenvalue,
+                                f"theoretical_eigenvalue": theoretical_eigenvalue,
                                 "num_edits_on_conjugate": (
                                     num_edits_on_conjugate_d
                                     if "conjugate_fix_d" in name
@@ -155,12 +201,12 @@ if __name__ == "__main__":
                         )
 
                         df = pd.DataFrame(df_dict, index=[0])
-                        DF = pd.concat([DF, df], ignore_index=True)
+                        # DF = pd.concat([DF, df], ignore_index=True)
 
-        mode = "a" if os.path.exists(f"{output_path}/{job}.csv") else "w"
-        DF.to_csv(
-            f"{output_path}/{job}.csv",
-            index=False,
-            mode=mode,
-            header=not os.path.exists(f"{output_path}/{job}.csv"),
-        )
+                        mode = "a" if os.path.exists(f"{output_path}/{job}.csv") else "w"
+                        df.to_csv(
+                            f"{output_path}/{job}.csv",
+                            index=False,
+                            mode=mode,
+                            header=not os.path.exists(f"{output_path}/{job}.csv"),
+                        )
