@@ -8,7 +8,7 @@ from scipy.stats import norm
 chaini = chain.from_iterable
 
 __all__ = [
-    "auto_correlate",
+    "auto_correlation",
     "auto_correlation_test",
     "to_array",
     "match_degree_sums",
@@ -21,7 +21,7 @@ __all__ = [
 ]
 
 
-def auto_correlate(sequence: list[float], lag: int) -> float:
+def auto_correlation(sequence: list[float], lag: int) -> float:
     """Compute auto-correlation of a sequence at a given lag.
 
     Parameters
@@ -48,7 +48,7 @@ def auto_correlate(sequence: list[float], lag: int) -> float:
     Example
     -------
     >>> sequence = [1, 2, 3, 4, 5]
-    >>> auto_correlate(sequence, lag=1)
+    >>> auto_correlation(sequence, lag=1)
     0.4
     """
     if lag < 1 or lag > len(sequence) - 1:
@@ -90,7 +90,7 @@ def auto_correlation_test(
     True
     """
     t = len(sequence)
-    auto_corr = auto_correlate(sequence, lag)
+    auto_corr = auto_correlation(sequence, lag)
 
     # Calculate expected center and variance under null hypothesis
     center = -(t - lag) / (t * (t - 1))

@@ -4,15 +4,15 @@ import xgi
 import hypersample
 
 
-def test_auto_correlate():
+def test_auto_correlation():
     sequence = [1, 2, 3, 4, 7]
-    assert hypersample.auto_correlate(sequence, lag=1) == pytest.approx(0.27547169)
+    assert hypersample.auto_correlation(sequence, lag=1) == pytest.approx(0.27547169)
 
     with pytest.raises(ValueError):
-        hypersample.auto_correlate(sequence, lag=0)
+        hypersample.auto_correlation(sequence, lag=0)
 
     with pytest.raises(ValueError):
-        hypersample.auto_correlate(sequence, lag=5)
+        hypersample.auto_correlation(sequence, lag=5)
 
 
 def test_auto_correlation_test():

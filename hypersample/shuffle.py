@@ -163,7 +163,7 @@ def sampling_gap(
     edge_ids = list(H.edges)
 
     if heuristic:
-        return 15 * num_edges
+        return 30 * num_edges
 
     # Prepare assortativity object
     assortativity = a if a is not None else Assortativity(H)
@@ -357,7 +357,7 @@ def burn_in(
         If the sampling gap is unknown and a guess is not provided.
     """
     if heuristic:
-        return 30 * H.num_edges
+        return 100 * H.num_edges
 
     else:
         if gap is None:
