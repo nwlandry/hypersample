@@ -46,6 +46,8 @@ dependencies = [
     "scipy>=1.8",
     "arch>=9.0.0",
     "xgi>=1.0.0",
+    "scikit-learn",
+    "plotly",
 ]
 
 [tool.setuptools.packages.find]
