@@ -26,7 +26,7 @@ This work builds off the hypersample repository developed by @doabell.
 
 | Path | Role |
 |---|---|
-| `data/` | All summary data used in plotting: realizability, sampling gap, and burn-in estimates. |
+| `data/` | All summary data used in plotting: case study, realizability, sampling gap, and burn-in estimates. |
 | `experiments/` | Code for the case study. |
 | `figures/` | All figures in the manuscript. |
 | `hypersample/` | Core library functionality |
