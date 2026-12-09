@@ -13,7 +13,28 @@ chaini = chain.from_iterable
 __all__ = ["bipartite_havel_hakimi", "stub_matching"]
 
 
-def bipartite_havel_hakimi(d, s):
+def bipartite_havel_hakimi(d: dict | list | np.ndarray, s: dict | list | np.ndarray) -> xgi.Hypergraph:
+    """The bipartite Havel-Hakimi algorithm
+
+    Parameters
+    ----------
+    d : numpy array, dict, or list
+        The degree sequence
+    s : numpy array, dict, or list
+        The edge-size sequence
+
+    Returns
+    -------
+    xgi.Hypergraph
+        The constructed hypergraph
+
+    Raises
+    ------
+    Exception
+        If the degree sums do not match.
+    Exception
+        If the sequence pair is not graphical
+    """
     idx1, d = to_array(d, sorted=True, return_indices=True)
     idx2, s = to_array(s, sorted=True, return_indices=True)
 
@@ -46,7 +67,21 @@ def bipartite_havel_hakimi(d, s):
     return H
 
 
-def stub_matching(d, s):
+def stub_matching(d: dict | list | np.ndarray, s: dict | list | np.ndarray) -> dict[Counter]:
+    """The stub-matching algorithm (Bollobás)
+
+    Parameters
+    ----------
+    d : numpy array, list, or dict
+        The degree sequence
+    s : numpy array, list, or dict
+        The edge size sequence
+
+    Returns
+    -------
+    dict of Counters
+        The dictionary mapping edge IDs to loopy (multi-)hyperedges
+    """
     idx1, d = to_array(d, return_indices=True)
     idx2, s = to_array(s, return_indices=True)
 
@@ -61,16 +96,3 @@ def stub_matching(d, s):
         edgedict[e][n] += 1
 
     return edgedict
-
-
-def is_loopy(e):
-    idx, num = e.most_common(1)[0]
-    return num > 1, idx
-
-
-def loopy_nodes(e):
-    return {idx for idx, count in e.items() if count > 1}
-
-
-def get_loopy_edges(edgedict):
-    return [edge for edge in edgedict if is_loopy(edgedict[edge])[0]]

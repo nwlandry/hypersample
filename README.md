@@ -8,6 +8,8 @@ This work builds off the `hypersample` repository developed by @doabell.
 
 ## Repository organization
 
+## Setting up the repository
+
 
 
 ## Phil's setup notes

@@ -2,7 +2,6 @@ congress-bills
 contact-high-school
 contact-primary-school
 diseasome
-disgenenet
 email-enron
 email-eu
 hospital-lyon

@@ -10,9 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = {file = "LICENSE.md"}
 authors = [
+    {name = "Nicholas W. Landry"},
     {name = "Yifei (Bell) Luo"},
-    {name = "Phil Chodrow"},
-    {name = "Nicholas Landry"}
+    {name = "Philip S. Chodrow"},
 ]
 
 keywords = [

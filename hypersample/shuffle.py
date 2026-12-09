@@ -447,6 +447,8 @@ def _process_chain(
     ----------
     H : xgi.Hypergraph
         Hypergraph to use for this chain. This hypergraph WILL be modified.
+    edge_ids: list
+        A list of edge ids to select from. This is purely for efficiency
     a : Assortativity
         Assortativity object for this chain.
     gap_estimate : int

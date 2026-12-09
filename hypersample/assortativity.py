@@ -33,7 +33,7 @@ class Assortativity:
         ----------
         H : xgi.Hypergraph, optional
             Hypergraph for which to calculate assortativity metrics. If not provided,
-            metrics will be initialized to default values.
+            internal variables will be initialized to a default value of 0.
         """
         if H:
             self._degree = k = H.degree()

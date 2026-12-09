@@ -198,7 +198,7 @@ def degrees(edges: dict) -> dict[int, int]:
 def to_array(
     x: dict | list | np.ndarray, sorted: bool = False, return_indices: bool = False
 ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-    """Convert various data structures to numpy arrays.
+    """Convert dicts and lists to numpy arrays.
 
     Parameters
     ----------
@@ -250,6 +250,8 @@ def match_degree_sums(
         Node degree sequence
     s : np.ndarray
         Edge size sequence
+    fix_type: string
+        The type of fix to employ, by default "uniform"
 
     Returns
     -------
@@ -292,7 +294,7 @@ def power_law(
     n: int, minval: int, maxval: int, alpha: float, seed: int | None = None
 ) -> np.ndarray:
     """
-    Generates a power law distribution of random integers.
+    Generates a truncated power law distribution of random integers.
 
     Parameters
     ----------
@@ -380,20 +382,3 @@ def to_imshow_orientation(A: np.ndarray) -> np.ndarray:
         The transposed and flipped array.
     """
     return np.flipud(A.T)
-
-
-def compare_vector_to_distribution(val, dist, x):
-    p = dict(zip(x, dist.pmf(x)))
-
-    vals, counts = np.unique(val, return_counts=True)
-    p_data = dict(zip(vals, counts / counts.sum()))
-
-    return kl_divergence(p_data, p)
-
-
-def kl_divergence(p, q):
-    kl_div = 0
-    for v in q:
-        if v in p and q[v] != 0 and p[v] != 0:
-            kl_div += p[v] * (np.log(p[v]) - np.log(q[v]))
-    return kl_div
