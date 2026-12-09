@@ -1,6 +1,4 @@
 import random
-from multiprocessing import Pool
-from warnings import warn
 
 import numpy as np
 import xgi
@@ -13,7 +11,6 @@ __all__ = [
     "sample",
     "sampling_gap",
     "burn_in",
-    "sampling_gap_parallel",
 ]
 
 
@@ -204,132 +201,18 @@ def sampling_gap(
     return gap_estimate
 
 
-def sampling_gap_parallel(
-    H: xgi.Hypergraph,
-    a: Assortativity | None = None,
-    T: int = 500,
-    C: int = 10,
-    u: int = 1,
-    lag: int = 1,
-    alpha: float = 0.05,
-    delta: int = 0.1,
-    heuristic: bool = False,
-    burnin_steps: int = None,
-    gap_estimate: int = 0,
-    verbose: bool = False,
-    num_threads: int = None,
-    incremental_filepath: str = None,
-) -> int:
-    """Estimate the sampling gap for a given hypergraph.
-
-    Determines the minimum number of edge shuffles needed between samples to ensure
-    statistical independence. Uses multiple independent Markov chains and tests for
-    auto-correlation to find an appropriate gap.
-
-    Parameters
-    ----------
-    H : xgi.Hypergraph
-        The hypergraph for which to estimate the sampling gap. This hypergraph WILL be modified.
-    a : Assortativity | None, default=None
-        Precomputed assortativity object. If None, one will be created.
-    T : int, default=500
-        Length of each independent chain.
-    C : int, default=10
-        Number of chains to run.
-    u : int, default=1
-        Maximum number of chains that can fail the auto-correlation test.
-    lag : int, default=1
-        Lag for the auto-correlation test.
-    alpha : float, default=0.05
-        Significance level for the auto-correlation test.
-    delta : int, default=0.1
-        Increment for the sampling gap, in multiples of the number of edges.
-    heuristic : bool, default=False
-        If True, uses a simple heuristic (2 * num_edges) instead of statistical testing.
-    burnin_steps : int | None, default=None
-        Number of edge shuffles to perform during burn-in. If None, uses default.
-    gap_estimate : int, default 0
-        The guess to start with for the sampling gap
-    verbose : bool, default 0
-        Whether to print the progress of the algo
-    num_threads : int, default None
-        The number of threads with which to parallelize
-    incremental_filepath : str, default None
-        The filepath to store the sampling gaps tried.
-
-
-    Returns
-    -------
-    int
-        Estimated sampling gap (number of edge shuffles required between samples).
-    """
-    num_edges = H.num_edges
-    edge_ids = list(H.edges)
-
-    if heuristic:
-        return 15 * num_edges
-
-    # Prepare assortativity object
-    assortativity = a if a is not None else Assortativity(H)
-
-    # Initial gap estimate
-    failed_chains = C
-    gap_increment = int(delta * num_edges)
-
-    # Perform burn-in
-    if burnin_steps is None:
-        burnin_steps = 100 * num_edges
-
-    for _i in range(burnin_steps):
-        e_id1, e_id2 = random.sample(edge_ids, 2)
-        H.random_edge_shuffle(e_id1, e_id2)
-
-    if verbose:
-        print("Burn-in complete!", flush=True)
-
-    # Create independent chains for testing
-    chains = [H.copy() for _ in range(C)]
-    chain_assortativities = [assortativity.copy() for _ in range(C)]
-    chain_assortativities = [assortativity.copy() for _ in range(C)]
-
-    _worker_data = None
-
-    with Pool(
-        processes=num_threads,
-        initializer=_init_worker,
-        initargs=(chains, edge_ids, chain_assortativities, T, lag, alpha),
-    ) as pool:
-        while failed_chains > u:
-            gap_estimate += gap_increment
-            failed_chains = 0
-            results = pool.map(
-                _process_chain_index, [(i, gap_estimate) for i in range(C)]
-            )
-            failed_chains = sum(results)
-
-            if verbose:
-                print(
-                    f"Finished gap = {round(gap_estimate/num_edges, 2)}|E|", flush=True
-                )
-
-            if incremental_filepath:
-                with open(incremental_filepath, "a") as f:
-                    f.write(f"{gap_estimate}\n")
-    return gap_estimate
-
-
 # ----- Burn-in functions -----
 
 
 def burn_in(
-    H,
-    a=None,
-    gap=None,
-    max_iter=1000,
-    heuristic=False,
-    p=0.05,
-    track_assortativity=False,
-):
+    H: xgi.Hypergraph,
+    a: Assortativity = None,
+    gap: int = None,
+    max_iter: int = 100,
+    heuristic: bool = True,
+    p: float = 0.05,
+    track_assortativity: bool = False,
+) -> int | tuple[int, list[float]]:
     """Burn-in a hypergraph.
 
     Repeatedly shuffles its edges, collecting degree assortativity terms.
@@ -340,21 +223,23 @@ def burn_in(
 
     Parameters
     ----------
-    E: EdgeShuffler
-        EdgeShuffler instance to burn-in.
-    guess_gap : int, optional
+    H: xgi.Hypergraph
+        Hypergraph to burn-in.
+    a: Assortativity
+        Assortativity object to efficiently update assortativity
+        values, by default None.
+    gap : int, optional
         Guess for the sampling gap. Default is 0 (unknown).
         Order of precedence: guess_gap > E.gap > 1000.
     max_iter : int, optional
         Maximum number of stationary tests to perform.
+    heuristic: bool, optional
+        whether or not to use the heuristic estimate,
+        by default True.
     p : float, optional
         Significance of the burn-in DFGLS test, default 0.05.
-
-    Raises
-    ------
-    UserWarning
-        If the burn-in process fails to converge after `max_iter` iterations.
-        If the sampling gap is unknown and a guess is not provided.
+    track_assortativity: bool, optional
+        Whether or not to return a time series of assortativity values.
     """
     if heuristic:
         return 100 * H.num_edges
@@ -379,11 +264,44 @@ def burn_in(
 
 
 def _exhaustive_burn_in(
-    H, a=None, gap=100, max_iter=100, p=0.05, track_assortativity=False
-):
+    H: xgi.Hypergraph,
+    a: Assortativity = None,
+    gap: int = None,
+    max_iter: int = 100,
+    p: float = 0.05,
+    track_assortativity: bool = False,
+) -> int | tuple[int, list[float]]:
+    """Burn-in a hypergraph.
+
+    Repeatedly shuffles its edges, collecting degree assortativity terms.
+    These terms are then tested for stationarity using the DFGLS test.
+    If the terms are stationary, the hypergraph is considered burned in.
+
+    See also: https://arch.readthedocs.io/en/latest/unitroot/generated/arch.unitroot.DFGLS.html
+
+    Parameters
+    ----------
+    H: xgi.Hypergraph
+        Hypergraph to burn-in.
+    a: Assortativity
+        Assortativity object to efficiently update assortativity
+        values, by default None.
+    gap : int, optional
+        Guess for the sampling gap. Default is 0 (unknown).
+        Order of precedence: guess_gap > E.gap > 1000.
+    max_iter : int, optional
+        Maximum number of stationary tests to perform.
+    p : float, optional
+        Significance of the burn-in DFGLS test, default 0.05.
+    track_assortativity: bool, optional
+        Whether or not to return a time series of assortativity values.
+    """
     edge_ids = list(H.edges)
     if a is None:
         a = Assortativity(H)
+
+    if gap is None:
+        gap = sampling_gap(H, heuristic=True)
 
     if track_assortativity:
         a_t = [a.get()]
@@ -414,13 +332,19 @@ def _exhaustive_burn_in(
         return burnin_steps
 
 
-def _shuffle(H: xgi.Hypergraph, e_id1, e_id2, a: Assortativity) -> None:
+def _shuffle(
+    H: xgi.Hypergraph, e_id1: int | str, e_id2: int | str, a: Assortativity
+) -> None:
     """Perform a single edge shuffle and update assortativity.
 
     Parameters
     ----------
     H : xgi.Hypergraph
         Hypergraph to shuffle. This hypergraph WILL be modified.
+    e_id1 : hashable
+        The edge ID of the first edge to be shuffled
+    e_id2 : hashable
+        The edge ID of the second edge to be shuffled
     a : Assortativity
         Assortativity object to update after shuffling.
     """
@@ -479,16 +403,3 @@ def _process_chain(
 
     # Test for autocorrelation
     return utilities.auto_correlation_test(sequence, lag, alpha)
-
-
-def _init_worker(chains, edge_ids, chain_assortativities, T, lag, alpha):
-    global _worker_data
-    _worker_data = (chains, edge_ids, chain_assortativities, T, lag, alpha)
-
-
-def _process_chain_index(args):
-    idx, gap_estimate = args
-    chains, edge_ids, chain_assortativities, T, lag, alpha = _worker_data
-    chain = chains[idx]
-    a = chain_assortativities[idx]
-    return _process_chain(chain, edge_ids, a, gap_estimate, T, lag, alpha)

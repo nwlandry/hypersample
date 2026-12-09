@@ -49,7 +49,7 @@ def run_burn_in(_):
 
     print("Loaded hypergraph!", flush=True)
 
-    b = burn_in(H, gap=gap)
+    b = burn_in(H, gap=gap, heuristic=False)
     _, a = sample(H, nsamples=1, burnin_steps=b, gap=gap, track_assortativity=True)
     a_heuristic = a[-1]
 

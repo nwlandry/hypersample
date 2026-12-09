@@ -47,6 +47,10 @@ dependencies = [
     "arch>=9.0.0",
     "xgi>=1.0.0",
     "scikit-learn",
+    "matplotlib",
+    "pandas",
+    "seaborn",
+    "ipykernel",
     "plotly",
 ]
 

@@ -13,7 +13,9 @@ chaini = chain.from_iterable
 __all__ = ["bipartite_havel_hakimi", "stub_matching"]
 
 
-def bipartite_havel_hakimi(d: dict | list | np.ndarray, s: dict | list | np.ndarray) -> xgi.Hypergraph:
+def bipartite_havel_hakimi(
+    d: dict | list | np.ndarray, s: dict | list | np.ndarray
+) -> xgi.Hypergraph:
     """The bipartite Havel-Hakimi algorithm
 
     Parameters
@@ -67,7 +69,9 @@ def bipartite_havel_hakimi(d: dict | list | np.ndarray, s: dict | list | np.ndar
     return H
 
 
-def stub_matching(d: dict | list | np.ndarray, s: dict | list | np.ndarray) -> dict[Counter]:
+def stub_matching(
+    d: dict | list | np.ndarray, s: dict | list | np.ndarray
+) -> dict[Counter]:
     """The stub-matching algorithm (Bollobás)
 
     Parameters

@@ -61,6 +61,7 @@ if run:
         C=10,
         gap_estimate=gap_estimate,
         incremental_filepath=incremental_filepath,
+        heuristic=False,
     )
     print(time.time() - start)
     print("Sampling gap calculated!", flush=True)

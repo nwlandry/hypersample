@@ -45,9 +45,17 @@ def gale_ryser(
 
 
 def conjugate_partition(p):
-    """
-    cribbed from a google AI summary
-    worth checking a little extra
+    """Helper function for Gale-Ryser
+
+    Parameters
+    ----------
+    p : numpy array or list
+        A degree vector
+
+    Returns
+    -------
+    numpy array
+        A vector where each entry i counts the number of degrees satisfying k_i >= i
     """
     q = []
     max_part = np.max(p)
@@ -57,11 +65,32 @@ def conjugate_partition(p):
 
     return np.array(q)
 
+    """
+    """
 
-def l1_distance(d, s):
+
+def l1_distance(d: np.ndarray, s: np.ndarray) -> np.float64:
+    """A helper function for Algorithm 1
+
+    Computes the number of stubs relocated
+    between two edge-size sequences d and s.
+    Not guaranteed to agree with the number
+    of edits required in the space of conjugate
+    partitions, but correlated.
+
+    Parameters
+    ----------
+    d : numpy array
+        The degree sequence
+    s : numpy array
+        The edge size sequence
+
+    Returns
+    -------
+    Numpy float
+        The L1 distance between the two sequences
     """
-    utility for computing the number of stubs relocated between two edge-size sequences d and s. Not guaranteed to agree with the number of edits required in the space of conjugate partitions, but correlated.
-    """
+
     if len(d) < len(s):
         padded = np.zeros_like(s)
         padded[: len(d)] = d

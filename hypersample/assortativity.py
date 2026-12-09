@@ -76,7 +76,11 @@ class Assortativity:
         return self._numerator / self._denominator
 
     def update(
-        self, e1new: list[int], e2new: list[int], e1: list[int], e2: list[int]
+        self,
+        e1new: list[int],
+        e2new: list[int | str],
+        e1: list[int | str],
+        e2: list[int | str],
     ) -> None:
         """Update assortativity metrics after edge shuffle.
 

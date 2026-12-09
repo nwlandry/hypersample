@@ -40,7 +40,7 @@ def run_burn_in(_):
     if simple:
         H.merge_duplicate_edges()
 
-    b = burn_in(H, gap=gap)
+    b = burn_in(H, gap=gap, heuristic=False)
     _, a = sample(H, nsamples=1, burnin_steps=b, gap=gap, track_assortativity=True)
     a_heuristic = a[-1]
 
