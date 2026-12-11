@@ -4,8 +4,8 @@
 <img alt="License: BSD-3" src="https://img.shields.io/github/license/nwlandry/hypersample">
 </a>
 
-<a href="https://doi.org/DOI">
-<img src="https://zenodo.org/badge/LINK.svg" alt="DOI">
+<a href="https://doi.org/10.5281/zenodo.25092418">
+<img src="https://zenodo.org/badge/873154427.svg" alt="DOI">
 </a>
 
 <a href="https://arxiv.org/abs/ARXIVID" target="_blank">
